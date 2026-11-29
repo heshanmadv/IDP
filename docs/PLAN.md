@@ -49,7 +49,7 @@ After moving, the Windows folder `Desktop\IDP\IDP` is no longer used — edit on
 |---|---|---|---|
 | WSL2 + Ubuntu | WSL 2 | ✅ Ubuntu 22.04.5, WSL 2 | — |
 | `.wslconfig` (Windows) | memory limit + swap | ❌ none (WSL gets ~50% of 7.6 GB RAM) | Set `memory=5GB`, `swap=8GB` (Phase 0) |
-| **Node.js** | **22 LTS** via `nvm` | ❌ not installed in Ubuntu (Windows npm is leaking in via PATH) | Install nvm → Node 22 |
+| **Node.js** | **24 LTS (24.15+)** via `nvm` — create-app 0.9.4 rejects Node 22 | ✅ fixed in Phase 0 (was: Windows npm leaking in via PATH) | Install nvm → Node 24 |
 | Yarn | 4.x via Corepack | ❌ (Windows yarn 1.x visible — must not be used) | `corepack enable` |
 | build-essential, Python 3 | gcc/g++/make, python3 | ✅ gcc 11.4, make 4.3, Python 3.10 | `apt install build-essential` to be sure |
 | Git | 2.x | ✅ 2.34 | set name/email, `core.autocrlf input`, Windows credential manager |
@@ -179,11 +179,11 @@ one's **"Done when"** is true.
 Full commands: [setup/phase-0-wsl2.md](setup/phase-0-wsl2.md)
 - `.wslconfig` (memory 5 GB, swap 8 GB) → `wsl --shutdown`.
 - Ubuntu: `build-essential`, raise inotify limit, stop Windows `node`/`npm`/`yarn` from leaking in.
-- `nvm` → Node 22 LTS → `corepack enable`.
+- `nvm` → Node 24 LTS → `corepack enable`.
 - Git config + Windows Git Credential Manager; push this repo, clone it to `~/projects/IDP`.
 - Docker Desktop WSL integration for Ubuntu; VS Code WSL extension.
 - Create GitHub organization (e.g. `heshanmadv-idp`), Personal Access Token (scopes: `repo`, `workflow`, `read:org`, `read:user`, `user:email`).
-- **Done when (inside Ubuntu):** `which node` → `~/.nvm/...`, `node -v` → v22.x,
+- **Done when (inside Ubuntu):** `which node` → `~/.nvm/...`, `node -v` → v24.15+,
   `yarn -v` → 4.x (inside the repo after Phase 1) / Corepack enabled, `docker run hello-world` works,
   `~/projects/IDP` is a git clone, PAT saved securely.
 

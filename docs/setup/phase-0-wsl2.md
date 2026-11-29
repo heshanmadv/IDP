@@ -1,6 +1,6 @@
 # Phase 0 — WSL2 development environment
 
-Goal: a clean Ubuntu (WSL2) environment with Node 22, Corepack/Yarn 4, Docker and
+Goal: a clean Ubuntu (WSL2) environment with Node 24, Corepack/Yarn 4, Docker and
 Git, and this repository cloned to `~/projects/IDP`.
 
 State checked on this PC (2026-11-29):
@@ -87,21 +87,21 @@ Re-open Ubuntu and check — both should print nothing:
 which npm; which yarn
 ```
 
-## Step 4 — Node 22 LTS with nvm + Corepack (Ubuntu)
+## Step 4 — Node 24 LTS with nvm + Corepack (Ubuntu)
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
 source ~/.bashrc
-nvm install 22
-nvm alias default 22
+nvm install 24
+nvm alias default 24
 corepack enable
 ```
 
 Verify:
 
 ```bash
-which node      # → /home/vimukthaheshan/.nvm/versions/node/v22.x.x/bin/node
-node -v         # → v22.x.x
+which node      # → /home/vimukthaheshan/.nvm/versions/node/v24.x.x/bin/node
+node -v         # → v24.x.x
 corepack --version
 ```
 
@@ -179,7 +179,7 @@ git remote -v
 free -h | head -2
 ```
 
-Expected: Node v22 from `~/.nvm`, Docker server version printed, watches `524288`,
+Expected: Node v24 (24.15+) from `~/.nvm`, Docker server version printed, watches `524288`,
 remote `heshanmadv/IDP`, total memory ≈ 5 GB + 8 GB swap.
 
 When all lines look right → **Phase 1: generate Backstage in `~/projects/IDP/portal`.**
