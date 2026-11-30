@@ -16,7 +16,7 @@ User heshanmadv ∈ platform-team, team-orders
 | `catalog/all.yaml` | Root `Location`; targets are relative to the file |
 | `catalog/org/` | Groups and Users (registered separately in app-config with `allow: [Group]` / `allow: [User]`) |
 | `catalog/domains/`, `systems/`, `components/`, `apis/`, `resources/` | One file per kind (several entities per file separated by `---`) |
-| `catalog/apis/orders-api.openapi.yaml` | OpenAPI spec pulled into the API entity with `$text` |
+| `catalog/apis/orders-api.yaml` | API entity with the OpenAPI spec **inline** (`$text: ./file` fails for local `file` locations: "could not form a URL"; it works once the catalog is read from GitHub via `url` locations) |
 | `portal/catalog-info.yaml` | The portal registers itself (`idp-portal`, `idp-database`) |
 
 `portal/app-config.yaml` → `catalog.locations` registers `catalog/all.yaml` and `portal/catalog-info.yaml`; `catalog.rules` now also allows `Domain`.
@@ -37,7 +37,23 @@ The `components/` entries are **sample data** (labelled `sample`). Real services
 6. Catalog → **Owned** filter lists entities owned by your teams.
 7. Group `engineering` → hierarchy with the three child teams.
 
-## Next (GitHub discovery)
-Needs the name of your GitHub organization (`catalog.providers.github`) and the
-`@backstage/plugin-catalog-backend-module-github` package; every repo with a root
-`catalog-info.yaml` is then imported automatically.
+## GitHub discovery
+- Package `@backstage/plugin-catalog-backend-module-github` (added in `portal/packages/backend`, registered in `src/index.ts`).
+- `catalog.providers.github.adaptiveIdp` in `portal/app-config.yaml`: organization `Adaptive-idp`, file `/catalog-info.yaml`, branch `main`, every 10 minutes. Authenticates with `GITHUB_TOKEN` (`integrations.github`).
+- Every repo in the org that has a root `catalog-info.yaml` on `main` is imported automatically; deleting the file (or the repo) removes the entities.
+- Imported entities obey `catalog.rules` (Component, System, API, Resource, Location, Domain): a repo cannot create Users/Groups.
+- Status when added: the org exists, token has access (scopes repo, read:org, workflow…), but the org has **0 repos** yet, so nothing is imported until Phase 5 creates repos (or you push a `catalog-info.yaml` to a repo).
+
+### Quick test (optional)
+Create a repo in the org, add a root `catalog-info.yaml` on `main`:
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: hello-discovery
+spec:
+  type: service
+  lifecycle: experimental
+  owner: platform-team
+```
+Restart the portal and wait for the next 10-minute run: `hello-discovery` appears in the catalog.

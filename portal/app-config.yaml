@@ -202,6 +202,19 @@ catalog:
     pullRequestBranchName: backstage-integration
   rules:
     - allow: [Component, System, API, Resource, Location, Domain]
+  # GitHub discovery (Phase 4): every repo in the org with a catalog-info.yaml at the
+  # repo root (default branch "main") is imported automatically. Uses integrations.github.token.
+  providers:
+    github:
+      adaptiveIdp:
+        organization: 'Adaptive-idp'
+        catalogPath: '/catalog-info.yaml'
+        filters:
+          branch: 'main'
+          repository: '.*'
+        schedule:
+          frequency: { minutes: 10 }
+          timeout: { minutes: 3 }
   locations:
     # Local example data, file locations are relative to the backend process, typically `packages/backend`
     - type: file
