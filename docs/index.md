@@ -1,0 +1,27 @@
+# IDP - Internal Developer Platform
+
+Welcome. This is the documentation of our internal developer platform, built on
+[Backstage](https://backstage.io). It is written as Markdown in the `docs/` folder of the
+`IDP` repository and shown here by **TechDocs**.
+
+## What the portal does today
+
+| Capability | Where |
+|---|---|
+| Software catalog (domains, systems, components, APIs, resources, teams) | **Catalog** |
+| Sign in with GitHub | Sign-in page |
+| Create a new Node.js service (repo + CI + docs + catalog entry) | **Create** |
+| Documentation next to the code | **Docs** (this page) |
+
+## Where to start
+
+- New to the project? Read the [master plan](PLAN.md).
+- Setting up a machine? Follow [Phase 0](setup/phase-0-wsl2.md).
+- Adding services or teams? See [Phase 4 - Software catalog](setup/phase-4-catalog.md).
+- Creating a new service? See [Phase 5 - Templates](setup/phase-5-templates.md).
+
+## How to change these docs
+
+1. Edit or add a `.md` file in `docs/`.
+2. Add it to `nav` in `mkdocs.yml` (repo root).
+3. Commit and push. The portal rebuilds the docs when it next checks for changes.

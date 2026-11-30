@@ -239,6 +239,9 @@ catalog:
     # The portal registers itself
     - type: file
       target: ../../catalog-info.yaml
+    # The platform documentation (TechDocs, Phase 6): catalog-info.yaml in the repo root
+    - type: file
+      target: ../../../catalog-info.yaml
 
     # Our software templates (Phase 5): repo-root templates/ folder.
     # Registered one by one: Template kind is only allowed from explicit locations.

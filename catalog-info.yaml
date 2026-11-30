@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: idp-docs
+  description: Documentation of the internal developer platform (docs/ + mkdocs.yml of this repository)
+  annotations:
+    # dir:. = mkdocs.yml in the same folder as this file (the repository root)
+    backstage.io/techdocs-ref: dir:.
+    github.com/project-slug: heshanmadv/IDP
+  tags: [documentation]
+spec:
+  type: documentation
+  lifecycle: experimental
+  owner: platform-team
+  system: idp

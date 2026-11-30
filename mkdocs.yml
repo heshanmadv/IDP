@@ -1,0 +1,14 @@
+site_name: IDP - Internal Developer Platform
+site_description: Documentation of our Backstage-based internal developer platform
+nav:
+  - Home: index.md
+  - Master plan: PLAN.md
+  - Setup guides:
+      - 'Phase 0 - WSL2 environment': setup/phase-0-wsl2.md
+      - 'Phase 2 - PostgreSQL': setup/phase-2-postgres.md
+      - 'Phase 3 - GitHub sign-in': setup/phase-3-github.md
+      - 'Phase 4 - Software catalog': setup/phase-4-catalog.md
+      - 'Phase 5 - Templates': setup/phase-5-templates.md
+      - 'Phase 6 - TechDocs': setup/phase-6-techdocs.md
+plugins:
+  - techdocs-core
