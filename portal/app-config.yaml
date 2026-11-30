@@ -240,6 +240,13 @@ catalog:
     - type: file
       target: ../../catalog-info.yaml
 
+    # Our software templates (Phase 5): repo-root templates/ folder.
+    # Registered one by one: Template kind is only allowed from explicit locations.
+    - type: file
+      target: ../../../templates/nodejs-service/template.yaml
+      rules:
+        - allow: [Template]
+
     # Our organization data (Phase 3): repo-root catalog/ folder.
     # Relative to packages/backend -> ../../../catalog (= IDP/catalog)
     - type: file
