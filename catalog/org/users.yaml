@@ -1,0 +1,13 @@
+---
+# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-user
+# metadata.name MUST equal the GitHub username: the sign-in resolver
+# (usernameMatchingUserEntityName) matches GitHub login -> User entity by name.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: heshanmadv
+spec:
+  profile:
+    displayName: heshanmadv
+  # member of the demo team too, so "Owned" views show sample entities
+  memberOf: [platform-team, team-orders]

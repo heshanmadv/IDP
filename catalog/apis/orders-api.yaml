@@ -1,0 +1,14 @@
+---
+# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-api
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: orders-api
+  description: REST API for creating and reading orders
+spec:
+  type: openapi
+  lifecycle: production
+  owner: team-orders
+  system: online-shop
+  definition:
+    $text: ./orders-api.openapi.yaml

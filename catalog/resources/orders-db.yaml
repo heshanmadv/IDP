@@ -1,0 +1,11 @@
+---
+# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-resource
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: orders-db
+  description: PostgreSQL database that stores orders (sample)
+spec:
+  type: database
+  owner: team-orders
+  system: online-shop

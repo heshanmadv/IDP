@@ -165,9 +165,21 @@ techdocs:
 
 auth:
   # see https://backstage.io/docs/auth/ to learn about auth providers
+  environment: development
   providers:
     # See https://backstage.io/docs/auth/guest/provider
+    # Local development only: remove before production (Phase 12).
     guest: {}
+    # See https://backstage.io/docs/auth/github/provider
+    # Values come from .env (OAuth App created in GitHub, see docs/setup/phase-3-github.md)
+    github:
+      development:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            # GitHub login must equal a User entity name in the catalog
+            - resolver: usernameMatchingUserEntityName
   # see https://backstage.io/docs/ai/mcp-actions#client-id-metadata-documents
   # to learn more about client id metadata documents
   clientIdMetadataDocuments:
@@ -189,7 +201,7 @@ catalog:
     entityFilename: catalog-info.yaml
     pullRequestBranchName: backstage-integration
   rules:
-    - allow: [Component, System, API, Resource, Location]
+    - allow: [Component, System, API, Resource, Location, Domain]
   locations:
     # Local example data, file locations are relative to the backend process, typically `packages/backend`
     - type: file
@@ -206,6 +218,25 @@ catalog:
       target: ../../examples/org.yaml
       rules:
         - allow: [User, Group]
+
+    # Our catalog (Phase 4): domains, systems, components, APIs, resources.
+    # Paths are relative to packages/backend -> ../../../catalog (= IDP/catalog)
+    - type: file
+      target: ../../../catalog/all.yaml
+    # The portal registers itself
+    - type: file
+      target: ../../catalog-info.yaml
+
+    # Our organization data (Phase 3): repo-root catalog/ folder.
+    # Relative to packages/backend -> ../../../catalog (= IDP/catalog)
+    - type: file
+      target: ../../../catalog/org/groups.yaml
+      rules:
+        - allow: [Group]
+    - type: file
+      target: ../../../catalog/org/users.yaml
+      rules:
+        - allow: [User]
 
     ## Uncomment these lines to add more example data
     # - type: url

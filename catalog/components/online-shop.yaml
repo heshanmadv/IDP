@@ -1,0 +1,44 @@
+---
+# Sample components so the catalog graph has something to show.
+# In real life these live in their own repos as catalog-info.yaml (Phase 5 templates create them).
+# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-component
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: orders-service
+  description: Creates and manages customer orders
+  tags: [nodejs, sample]
+spec:
+  type: service
+  lifecycle: production
+  owner: team-orders
+  system: online-shop
+  providesApis: [orders-api]
+  dependsOn: [resource:orders-db]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payments-service
+  description: Charges customers for orders
+  tags: [python, sample]
+spec:
+  type: service
+  lifecycle: production
+  owner: team-payments
+  system: online-shop
+  consumesApis: [orders-api]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-frontend
+  description: Web storefront used by customers
+  tags: [react, sample]
+spec:
+  type: website
+  lifecycle: experimental
+  owner: team-orders
+  system: online-shop
+  consumesApis: [orders-api]
+  dependsOn: [component:orders-service]

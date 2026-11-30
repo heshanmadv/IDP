@@ -1,13 +1,28 @@
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: portal
-  description: An example of a Backstage application.
-  # Example for optional annotations
-  # annotations:
-  #   github.com/project-slug: backstage/backstage
-  #   backstage.io/techdocs-ref: dir:.
+  name: idp-portal
+  description: The Backstage portal of our internal developer platform
+  annotations:
+    github.com/project-slug: heshanmadv/IDP
+    backstage.io/source-location: url:https://github.com/heshanmadv/IDP/tree/main/portal
+  links:
+    - url: http://localhost:3000
+      title: Portal (local)
+  tags: [backstage, typescript, platform]
 spec:
   type: website
-  owner: john@example.com
   lifecycle: experimental
+  owner: platform-team
+  system: idp
+  dependsOn: [resource:idp-database]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: idp-database
+  description: PostgreSQL database used by the portal (docker-compose.yml)
+spec:
+  type: database
+  owner: platform-team
+  system: idp

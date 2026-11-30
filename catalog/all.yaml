@@ -1,0 +1,16 @@
+---
+# Root of the IDP catalog data. Targets are relative to this file.
+# User/Group data (catalog/org/) is registered separately in portal/app-config.yaml
+# because it needs explicit rules.
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: idp-catalog
+  description: All IDP catalog entities kept in this repository
+spec:
+  targets:
+    - ./domains/domains.yaml
+    - ./systems/systems.yaml
+    - ./components/online-shop.yaml
+    - ./apis/orders-api.yaml
+    - ./resources/orders-db.yaml
