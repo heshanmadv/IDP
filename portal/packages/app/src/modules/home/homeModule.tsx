@@ -3,35 +3,28 @@ import { HomePageWidgetBlueprint } from '@backstage/plugin-home-react/alpha';
 import { MarkdownContent } from '@backstage/core-components';
 
 const content = `
-## Welcome to Backstage! 👋
+## Welcome to the IDP Portal 👋
 
-Backstage is your developer portal — a single place to manage all your
-software, services, and documentation.
+One place for our software, services and documentation.
 
-### Quick Start
+### Start here
 
-- **Explore the catalog** — Browse all your organization's software in
-  the [Software Catalog](/catalog)
-- **Create something new** — Use a [Software Template](/create) to
-  scaffold a new project in minutes
-- **Read the docs** — Find technical documentation for any service
-  right from its catalog page
+- **Find something** — use the search bar above, or browse the
+  [Software Catalog](/catalog)
+- **Create a new service** — pick a template in
+  [Create](/create): you get a GitHub repo with CI, Docker, docs and a
+  catalog entry
+- **Read the docs** — [Documentation](/docs) lives next to the code
 
-### Helpful Links
+### Good to know
 
-- [Backstage Documentation](https://backstage.io/docs)
-- [Customizing Your Homepage](https://backstage.io/docs/getting-started/homepage)
-- [Adding Plugins](https://backstage.io/docs/plugins)
-- [Contributing](https://github.com/backstage/backstage/blob/master/CONTRIBUTING.md)
+- Every service has an **owner** (a team) and belongs to a **system**
+- Docs are Markdown in each repo's \`docs/\` folder
+- Platform questions? Ask the **platform-team**
 
-### How to Edit This Card
+### How to edit this card
 
-This widget is defined in \`packages/app/src/modules/home/homeModule.tsx\`.
-You can update the markdown content there to welcome your team with
-your own links and getting started tips.
-
-To remove this card entirely, delete the getting started widget and
-remove it from the home module's extensions array in this file.
+It is defined in \`portal/packages/app/src/modules/home/homeModule.tsx\`.
 `;
 
 const gettingStartedWidget = HomePageWidgetBlueprint.make({
@@ -39,7 +32,7 @@ const gettingStartedWidget = HomePageWidgetBlueprint.make({
   params: {
     name: 'GettingStarted',
     title: 'Getting Started',
-    description: 'Tips and links to help you get started with Backstage',
+    description: 'Tips and links to help you get started with the portal',
     components: async () => ({
       Content: () => <MarkdownContent content={content} />,
     }),
