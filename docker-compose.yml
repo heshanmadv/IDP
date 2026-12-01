@@ -16,5 +16,49 @@ services:
       timeout: 3s
       retries: 10
 
+  # Phase 9: the portal as a container (production mode, local use).
+  # Build the image first with ./scripts/build-portal.sh, then: docker compose up -d portal
+  portal:
+    image: idp-portal:local
+    build:
+      context: ./portal
+      dockerfile: packages/backend/Dockerfile
+    container_name: idp-portal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # inside the compose network the database is reached by service name, on its internal port
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    command:
+      - node
+      - packages/backend
+      - --config
+      - app-config.yaml
+      - --config
+      - app-config.production.yaml
+      - --config
+      - app-config.compose.yaml
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-7007}:7007"
+    volumes:
+      # catalog data, templates and docs are read from the repo (read-only)
+      - .:/workspace:ro
+      # TechDocs rewrites mkdocs.yml in place while building docs, so this ONE file is writable
+      - ./mkdocs.yml:/workspace/mkdocs.yml
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:7007/.backstage/health/v1/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
 volumes:
   idp-pgdata:

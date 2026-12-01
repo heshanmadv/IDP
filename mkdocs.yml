@@ -11,5 +11,7 @@ nav:
       - Phase 5 - Templates: setup/phase-5-templates.md
       - Phase 6 - TechDocs: setup/phase-6-techdocs.md
       - Phase 7 - Search, home, permissions: setup/phase-7-search-home-permissions.md
+      - Phase 8 - Toolchain: setup/phase-8-toolchain.md
+      - Phase 9 - Docker: setup/phase-9-docker.md
 plugins:
   - techdocs-core

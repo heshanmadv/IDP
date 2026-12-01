@@ -25,6 +25,17 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get install -y --no-install-recommends libsqlite3-dev && \
     rm -rf /var/lib/apt/lists/*
 
+# TechDocs: the backend builds docs itself (techdocs.generator.runIn: local), so the image
+# needs mkdocs + the techdocs-core plugin (in a venv, Debian blocks system-wide pip installs).
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && \
+    apt-get install -y --no-install-recommends python3 python3-venv git && \
+    rm -rf /var/lib/apt/lists/* && \
+    python3 -m venv /opt/techdocs-venv && \
+    /opt/techdocs-venv/bin/pip install --no-cache-dir mkdocs-techdocs-core
+ENV PATH="/opt/techdocs-venv/bin:${PATH}"
+
 # From here on we use the least-privileged `node` user to run the backend.
 USER node
 

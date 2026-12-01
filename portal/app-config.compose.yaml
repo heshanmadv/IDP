@@ -1,0 +1,43 @@
+# Overrides used ONLY by the local container setup (docker-compose.yml, service "portal").
+# Config order: app-config.yaml -> app-config.production.yaml -> this file.
+# The repository is mounted read-only at /workspace inside the container.
+
+app:
+  baseUrl: http://localhost:7007
+
+backend:
+  baseUrl: http://localhost:7007
+
+auth:
+  providers:
+    guest:
+      # LOCAL ONLY: the guest provider refuses to start in production mode otherwise.
+      # Remove guest completely before a real deployment (Phase 12).
+      dangerouslyAllowOutsideDevelopment: true
+
+catalog:
+  # Replaces the location list of the other files (arrays are not merged).
+  locations:
+    - type: file
+      target: /workspace/catalog/all.yaml
+    - type: file
+      target: /workspace/portal/catalog-info.yaml
+    - type: file
+      target: /workspace/catalog-info.yaml
+    - type: file
+      target: /workspace/templates/nodejs-service/template.yaml
+      rules:
+        - allow: [Template]
+    - type: file
+      target: /workspace/catalog/org/groups.yaml
+      rules:
+        - allow: [Group]
+    - type: file
+      target: /workspace/catalog/org/users.yaml
+      rules:
+        - allow: [User]
+
+techdocs:
+  generator:
+    # Docker-in-container is not possible here: build docs with mkdocs installed in the image.
+    runIn: local
