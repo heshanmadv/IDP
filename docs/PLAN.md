@@ -3,6 +3,15 @@
 > Status: **Planning** · Implementation goes phase by phase. Each phase ends with a
 > working, committed result you can demo.
 
+## 0. End goal (beyond the phases)
+
+The phases build the **foundation**, not the finished product. The goal is an **adaptive** IDP a company
+can use: golden paths that adapt to each project (same language, different architecture, deployment
+target, service discovery or monitoring), onboarding of existing projects, and updates when standards
+change. Reference to revisit: preprint
+[doi 10.20944/preprints202608.0465.v1](https://doi.org/10.20944/preprints202608.0465.v1)
+(adaptive IDPs with golden paths; not peer-reviewed). The adaptive design gets its own plan.
+
 ---
 
 ## 1. Verdict on the downloaded project (`IDP_Backstage-master`)
@@ -55,8 +64,7 @@ After moving, the Windows folder `Desktop\IDP\IDP` is no longer used — edit on
 | Git | 2.x | ✅ 2.34 | set name/email, `core.autocrlf input`, Windows credential manager |
 | Docker | Docker Desktop **WSL integration** for Ubuntu | ⚠️ Docker Desktop installed, integration not active | Enable in Docker Desktop → Settings → Resources → WSL Integration |
 | inotify watchers | ≥ 524288 | default | raise limit (Phase 0) |
-| kubectl, Helm, kind | — | not in Ubuntu | Phase 10 (install in Ubuntu then) |
-| Terraform | 1.5+ | not in Ubuntu | Phase 12 (install in Ubuntu then) |
+| kubectl, Helm, kind, Terraform, ArgoCD CLI | — | installed on the **shared server** in `~/idp/bin` (not on the laptop) | Phase 10 |
 | VS Code + **WSL extension** (Windows) | — | VS Code installed | Install the "WSL" extension |
 
 Hardware: this PC has **~7.6 GB RAM** — workable but tight. Close heavy apps
@@ -239,13 +247,46 @@ Full commands: [setup/phase-0-wsl2.md](setup/phase-0-wsl2.md)
 - `docker-compose.yml` runs portal + Postgres together in production mode.
 - **Done when:** `docker compose up` gives a working portal at http://localhost:7007 without `yarn start`.
 
-### Phase 10 — Deploy to local Kubernetes
-- Enable Docker Desktop Kubernetes (or kind).
-- Install with the **official Backstage Helm chart** + `deploy/helm/values-dev.yaml`; Postgres via the chart or Bitnami chart; Secrets for tokens.
-- Ingress (ingress-nginx) → http://idp.localhost.
-- **Done when:** portal runs in the cluster; Kubernetes plugin shows the portal's own pods.
+> **Revised plan for Phases 10–15 (replaces the earlier "local Kubernetes / cloud" phases).**
+> The platform now runs on the shared university server (`cse_g2@10.8.100.18`, 31 GB RAM,
+> max 50 GB disk for us) instead of the 7.6 GB laptop. It uses **kind** (Kubernetes inside Docker, easy to
+> delete, no host-level changes, so other students' projects are not affected) with everything under `~/idp`,
+> RAM/CPU capped on the cluster container, and access through an SSH tunnel. No public cloud is needed.
+> GitOps flow: `push -> GitHub Actions -> GHCR image -> ArgoCD -> cluster -> Prometheus/Grafana -> Backstage`.
 
-### Phase 11 — Custom plugins (your own features)
+### Phase 10 — Kubernetes cluster on the server (kind)
+Guide: [setup/phase-10-cluster.md](setup/phase-10-cluster.md)
+- Pre-flight check, then `kind`, `kubectl`, `helm`, `terraform`, `argocd` installed into `~/idp/bin` (no sudo).
+- Cluster `idp` from `infra/kind/kind-config.yaml` (API on server loopback only), capped at 4 GB RAM / 3 CPUs (server had ~5 GB free RAM at pre-flight; lean stack, raise later if allowed).
+- Access from the laptop through an SSH tunnel.
+- **Done when:** `kubectl get nodes` shows `idp-control-plane` Ready from the server and from the laptop.
+
+### Phase 11 — Terraform: foundations as code
+- `infra/terraform`: namespaces (`argocd`, `monitoring`, `idp`, team namespaces), resource quotas, and the ArgoCD Helm release (providers: kubernetes, helm; optional github for repos/teams of the org).
+- State kept locally on the server (git-ignored), documented trade-off.
+- **Done when:** `terraform apply` creates the namespaces + ArgoCD; `terraform destroy` removes them cleanly.
+
+### Phase 12 — ArgoCD GitOps: deploy PostgreSQL and the portal from Git
+- GitHub Actions builds the portal image and pushes it to GHCR; ArgoCD app-of-apps in `deploy/argocd/` deploys PostgreSQL and the portal (`deploy/k8s` or Helm values) from this repo.
+- Guest sign-in removed; secrets created in the cluster (not in git); catalog loaded from GitHub URLs.
+- **Done when:** a push to `main` updates the running portal automatically; portal reachable by SSH tunnel with GitHub login.
+
+### Phase 13 — Monitoring: Prometheus, Alertmanager, Grafana
+- `kube-prometheus-stack` deployed by ArgoCD with limited retention (a few days) and storage caps.
+- Dashboards for cluster + portal, a few alert rules; Grafana/ArgoCD links added to catalog entities.
+- **Done when:** Grafana shows the portal's CPU/memory and an alert fires when the portal pod is down.
+
+### Phase 14 — Golden path to Kubernetes
+- Node.js template also generates Kubernetes manifests + an ArgoCD Application, so a new service is deployed automatically.
+- Backstage **Kubernetes plugin** (pods per service), ArgoCD and Grafana links on entity pages.
+- Template "request a team namespace" (PR to the Terraform/GitOps repo).
+- **Done when:** *Create -> Node.js Service* ends with a running service visible in ArgoCD, Grafana and the Kubernetes tab.
+
+### Phase 15 — Platform extras
+- Policies (Kyverno), scorecards, notifications, FinOps/approvals plugin ideas below, Tech Radar.
+- Optional upgrade path: k3s instead of kind if the server owner allows a permanent cluster.
+
+### Custom plugins (ideas, can be done any time after Phase 12)
 - Learn plugin development with `yarn new` (frontend plugin, backend plugin, scaffolder module).
 - **Approvals**: infra template requests stored in DB → approver page → approve/reject → continues (custom scaffolder action / GitHub PR merge).
 - **FinOps**: cost per team/service (start with mock data → Infracost / cloud billing API).

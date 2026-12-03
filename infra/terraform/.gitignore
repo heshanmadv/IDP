@@ -1,0 +1,7 @@
+# state can contain secrets: it stays on the machine that runs terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+*.tfplan
+# .terraform.lock.hcl IS committed (pins provider versions)

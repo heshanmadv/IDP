@@ -1,0 +1,11 @@
+# kind cluster "idp" for the shared university server (Phase 10).
+# One node. The API server listens on the server's loopback only, so nobody else on the
+# network can reach it; you reach it through an SSH tunnel (see docs/setup/phase-10-cluster.md).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: idp
+networking:
+  apiServerAddress: "127.0.0.1"
+  apiServerPort: 16443
+nodes:
+  - role: control-plane
