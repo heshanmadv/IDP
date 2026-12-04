@@ -7,66 +7,15 @@ app:
 
   extensions:
     # Phase 7: the Home page is the landing page ("/"); the catalog lives at /catalog.
+    # Its layout and quick links are in packages/app/src/modules/home/HomeLayout.tsx.
     - page:home:
         config:
           path: /
-          defaultConfig:
-            - component: HomePageSearchBar
-              column: 0
-              row: 0
-              width: 12
-              height: 2
-              deletable: false
-            - component: GettingStarted
-              column: 0
-              row: 1
-              width: 4
-              height: 11
-            - component: HomePageToolkit
-              column: 4
-              row: 2
-              width: 4
-              height: 4
-            - component: HomePageStarredEntities
-              column: 8
-              row: 2
-              width: 4
-              height: 4
-            - component: HomePageRecentlyVisited
-              column: 4
-              row: 6
-              width: 4
-              height: 4
-            - component: HomePageMostVisited
-              column: 8
-              row: 6
-              width: 4
-              height: 4
 
-    # Visit tracking fills the Most Visited / Recently Visited widgets on the Home page.
+    # Visit tracking fills the Recently Visited card on the Home page.
     # Visit data is stored via UserSettings storage if available, otherwise browser localStorage.
     - api:home/visits: true
     - app-root-element:home/visit-listener: true
-
-    # Quick links on the Home page
-    - home-page-widget:home/toolkit:
-        config:
-          tools:
-            - url: /create
-              label: Create a service
-              icon: kind:template
-            - url: /catalog
-              label: Software catalog
-              icon: catalog
-            - url: /docs
-              label: Documentation
-              icon: docs
-            - url: https://github.com/Adaptive-idp
-              label: GitHub organization
-              icon: github
-            - url: https://github.com/heshanmadv/IDP
-              label: This platform's repo
-              icon: github
 
 organization:
   name: Heshan IDP
