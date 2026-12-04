@@ -276,11 +276,10 @@ Guide: [setup/phase-10-cluster.md](setup/phase-10-cluster.md)
 - Dashboards for cluster + portal, a few alert rules; Grafana/ArgoCD links added to catalog entities.
 - **Done when:** Grafana shows the portal's CPU/memory and an alert fires when the portal pod is down.
 
-### Phase 14 — Golden path to Kubernetes
-- Node.js template also generates Kubernetes manifests + an ArgoCD Application, so a new service is deployed automatically.
-- Backstage **Kubernetes plugin** (pods per service), ArgoCD and Grafana links on entity pages.
-- Template "request a team namespace" (PR to the Terraform/GitOps repo).
-- **Done when:** *Create -> Node.js Service* ends with a running service visible in ArgoCD, Grafana and the Kubernetes tab.
+### Phase 14 — Adaptive golden paths (the main goal)
+Design (draft for review): [design/adaptive-idp.md](design/adaptive-idp.md). A project describes what it needs
+in `idp.yaml`; a renderer composes modules under company standards. Milestones A1–A6 are listed there and
+replace the earlier "Node.js template to Kubernetes" idea.
 
 ### Phase 15 — Platform extras
 - Policies (Kyverno), scorecards, notifications, FinOps/approvals plugin ideas below, Tech Radar.
