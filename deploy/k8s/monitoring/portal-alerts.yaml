@@ -1,0 +1,35 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: idp-portal
+spec:
+  groups:
+    - name: idp-portal
+      rules:
+        - alert: PortalDown
+          expr: >-
+            kube_deployment_status_replicas_available{namespace="idp",deployment="portal"} == 0
+            or absent(kube_deployment_status_replicas_available{namespace="idp",deployment="portal"})
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: The portal has no available pod.
+        - alert: PortalDatabaseDown
+          expr: kube_statefulset_status_replicas_ready{namespace="idp",statefulset="postgres"} == 0
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: PostgreSQL has no ready pod.
+        - alert: PortalRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="idp",container="portal"}[15m]) > 2
+          labels: { severity: warning }
+          annotations:
+            summary: The portal restarted more than twice in 15 minutes.
+        - alert: PortalMemoryHigh
+          expr: >-
+            max(container_memory_working_set_bytes{namespace="idp",container="portal"})
+            / max(kube_pod_container_resource_limits{namespace="idp",container="portal",resource="memory"}) > 0.85
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: The portal uses more than 85% of its memory limit.

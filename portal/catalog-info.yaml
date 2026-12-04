@@ -6,9 +6,15 @@ metadata:
   annotations:
     github.com/project-slug: heshanmadv/IDP
     backstage.io/source-location: url:https://github.com/heshanmadv/IDP/tree/main/portal
+  # localhost links work while scripts/tunnel.sh is running
   links:
-    - url: http://localhost:3000
-      title: Portal (local)
+    - url: http://localhost:7007
+      title: Portal
+    - url: http://localhost:18030/d/idp-portal
+      title: Grafana dashboard
+      icon: dashboard
+    - url: https://localhost:18080/applications/argocd/idp-portal
+      title: Argo CD application
   tags: [backstage, typescript, platform]
 spec:
   type: website
@@ -21,7 +27,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Resource
 metadata:
   name: idp-database
-  description: PostgreSQL database used by the portal (docker-compose.yml)
+  description: PostgreSQL database used by the portal (Kubernetes StatefulSet; docker-compose.yml locally)
 spec:
   type: database
   owner: platform-team

@@ -1,0 +1,94 @@
+# Prometheus, Alertmanager and Grafana (kube-prometheus-stack), trimmed for a small kind cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idp-monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 94.4.2
+    helm:
+      releaseName: monitoring
+      valuesObject:
+        fullnameOverride: kps
+
+        # In kind these listen on loopback only and would raise false alerts.
+        kubeControllerManager: { enabled: false }
+        kubeScheduler: { enabled: false }
+        kubeEtcd: { enabled: false }
+        kubeProxy: { enabled: false }
+        defaultRules:
+          rules:
+            etcd: false
+            kubeControllerManager: false
+            kubeProxy: false
+            kubeSchedulerAlerting: false
+            kubeSchedulerRecording: false
+
+        prometheusOperator:
+          admissionWebhooks: { enabled: false }
+          tls: { enabled: false }
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { memory: 192Mi }
+
+        prometheus:
+          prometheusSpec:
+            retention: 3d
+            retentionSize: 2GB
+            # pick up monitors and rules from anywhere, not only from this chart
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources:
+              requests: { cpu: 100m, memory: 400Mi }
+              limits: { memory: 1Gi }
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  accessModes: [ReadWriteOnce]
+                  resources:
+                    requests: { storage: 3Gi }
+
+        alertmanager:
+          alertmanagerSpec:
+            resources:
+              requests: { cpu: 10m, memory: 48Mi }
+              limits: { memory: 128Mi }
+
+        grafana:
+          # created by scripts/server/create-grafana-secret.sh; no password in git
+          admin:
+            existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+          persistence: { enabled: false } # dashboards come from git
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          sidecar:
+            resources:
+              requests: { cpu: 10m, memory: 64Mi }
+              limits: { memory: 160Mi }
+
+        kube-state-metrics:
+          resources:
+            requests: { cpu: 10m, memory: 48Mi }
+            limits: { memory: 128Mi }
+
+        prometheus-node-exporter:
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 96Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true # the CRDs are too large for client-side apply

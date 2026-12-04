@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Creates the kind cluster "idp" and caps its CPU/RAM so it cannot starve other users.
 # Run ON THE SERVER from the folder that holds kind-config.yaml:  bash kind-up.sh
-# Override limits:  MEM=6g CPUS=4 bash kind-up.sh
-# Default is small because the server only had ~5 GB RAM free when we checked.
+# Override limits:  MEM=8g CPUS=4 bash kind-up.sh
+# Free RAM on this server varies a lot (5-26 GB seen), so the default stays moderate.
 set -euo pipefail
 
 export PATH="$HOME/idp/bin:$PATH"
-MEM="${MEM:-4g}"
+MEM="${MEM:-6g}"
 CPUS="${CPUS:-3}"
 CONFIG="${CONFIG:-$HOME/idp/kind-config.yaml}"
 NODE="idp-control-plane"

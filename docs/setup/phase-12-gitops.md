@@ -37,9 +37,11 @@ Replace `<user>@<server>` with your server login. The repository is public, so k
    ```
 10. **Laptop:** stop the local portal (port 7007 must be free), then open the tunnel and keep it running:
     ```bash
-    docker compose stop portal
-    ssh -t -L 7007:127.0.0.1:7007 <user>@<server> '~/idp/bin/kubectl -n idp port-forward svc/portal 7007:7007 --address 127.0.0.1'
+    cd ~/projects/IDP && docker compose stop portal
+    ssh -t -o ExitOnForwardFailure=yes -L 127.0.0.1:7007:127.0.0.1:7007 <user>@<server> '~/idp/bin/kubectl -n idp port-forward svc/portal 7007:7007 --address 127.0.0.1'
     ```
+    `docker compose` only works inside the repo folder. `ExitOnForwardFailure` makes ssh stop with an
+    error if port 7007 is still taken, instead of silently leaving you on the local portal.
     Browse to http://localhost:7007. The existing GitHub OAuth callback URL keeps working.
 
 ## Check
