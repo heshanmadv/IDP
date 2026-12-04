@@ -18,7 +18,7 @@ app:
     - app-root-element:home/visit-listener: true
 
 organization:
-  name: Heshan IDP
+  name: IDP Portal
 
 backend:
   # Used for enabling authentication, secret is shared by all backend plugins

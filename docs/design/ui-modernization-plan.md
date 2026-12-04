@@ -1,6 +1,7 @@
 # Portal UI modernization plan
 
-> Status: **in progress** on branch `ui_modernize` (Phases 0 and 1 started 2026-12-04).
+> Status: **in progress** on branch `ui_modernize`. Phases 1-4 are built; Phases 5 and 6
+> are not started. The review in section 2 describes the UI before this work.
 > Written against Backstage 1.57, new frontend system.
 > Defaults chosen: indigo accent, product name "IDP Portal".
 

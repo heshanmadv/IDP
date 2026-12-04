@@ -3,24 +3,24 @@ import {
   sidebarConfig,
   useSidebarOpenState,
 } from '@backstage/core-components';
-import { makeStyles } from '@material-ui/core';
+import { makeStyles, Theme } from '@material-ui/core/styles';
 import { LogoFull } from './LogoFull';
 import { LogoIcon } from './LogoIcon';
 
-const useSidebarLogoStyles = makeStyles({
+const useSidebarLogoStyles = makeStyles((theme: Theme) => ({
   root: {
     width: sidebarConfig.drawerWidthClosed,
-    height: 3 * sidebarConfig.logoHeight,
+    height: 2.5 * sidebarConfig.logoHeight,
+    flexShrink: 0,
     display: 'flex',
-    flexFlow: 'row nowrap',
     alignItems: 'center',
-    marginBottom: -14,
   },
   link: {
-    width: sidebarConfig.drawerWidthClosed,
-    marginLeft: 24,
+    display: 'inline-flex',
+    marginLeft: 20,
+    color: theme.palette.navigation.selectedColor,
   },
-});
+}));
 
 export const SidebarLogo = () => {
   const classes = useSidebarLogoStyles();
