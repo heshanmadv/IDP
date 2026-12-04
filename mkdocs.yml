@@ -15,5 +15,6 @@ nav:
       - Phase 9 - Docker: setup/phase-9-docker.md
       - Phase 10 - Kubernetes cluster: setup/phase-10-cluster.md
       - Phase 11 - Terraform: setup/phase-11-terraform.md
+      - Phase 12 - GitOps: setup/phase-12-gitops.md
 plugins:
   - techdocs-core

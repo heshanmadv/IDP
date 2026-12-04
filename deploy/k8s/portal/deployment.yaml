@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+  labels: { app: portal }
+spec:
+  replicas: 1
+  # Recreate: never run two portals at once, memory on this cluster is tight.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: portal }
+  template:
+    metadata:
+      labels: { app: portal }
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "node" user of the image
+      containers:
+        - name: portal
+          image: ghcr.io/heshanmadv/idp-portal
+          command:
+            - node
+            - packages/backend
+            - --config
+            - app-config.yaml
+            - --config
+            - app-config.production.yaml
+            - --config
+            - cluster/app-config.cluster.yaml
+          ports:
+            - { name: http, containerPort: 7007 }
+          envFrom:
+            - secretRef: { name: idp-secrets }
+          env:
+            - { name: POSTGRES_HOST, value: postgres }
+            - { name: POSTGRES_PORT, value: '5432' }
+            # required by the scaffolder on Node 20+
+            - { name: NODE_OPTIONS, value: --no-node-snapshot }
+          startupProbe:
+            httpGet: { path: /.backstage/health/v1/readiness, port: http }
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /.backstage/health/v1/readiness, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /.backstage/health/v1/liveness, port: http }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 1280Mi }
+          volumeMounts:
+            - { name: config, mountPath: /app/cluster, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: portal-config }

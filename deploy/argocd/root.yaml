@@ -1,0 +1,20 @@
+# "App of apps": apply this ONE file by hand. Argo CD then creates and keeps in sync
+# every application listed in deploy/argocd/apps/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idp-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/heshanmadv/IDP.git
+    targetRevision: main
+    path: deploy/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

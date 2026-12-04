@@ -1,0 +1,52 @@
+# Overrides used ONLY by the portal running in Kubernetes.
+# Config order: app-config.yaml -> app-config.production.yaml -> this file.
+# Secrets come from the "idp-secrets" Kubernetes Secret as environment variables.
+
+app:
+  # You reach the portal through an SSH tunnel + port-forward on localhost:7007.
+  baseUrl: http://localhost:7007
+
+backend:
+  baseUrl: http://localhost:7007
+  cors:
+    origin: http://localhost:7007
+
+auth:
+  # Not "development": this turns Guest off (server side and on the sign-in page).
+  environment: production
+  providers:
+    github:
+      production:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            - resolver: usernameMatchingUserEntityName
+
+# The catalog is read from GitHub, so catalog changes need no new image.
+# (This list replaces the lists of the other config files.)
+catalog:
+  locations:
+    - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/catalog/all.yaml
+    - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/portal/catalog-info.yaml
+    - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/catalog-info.yaml
+    - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/templates/nodejs-service/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/catalog/org/groups.yaml
+      rules:
+        - allow: [Group]
+    - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/catalog/org/users.yaml
+      rules:
+        - allow: [User]
+
+techdocs:
+  generator:
+    # mkdocs is installed in the image (see portal/packages/backend/Dockerfile)
+    runIn: local
