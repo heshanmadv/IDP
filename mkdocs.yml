@@ -4,6 +4,7 @@ nav:
   - Home: index.md
   - Master plan: PLAN.md
   - Adaptive design: design/adaptive-idp.md
+  - UI modernization plan: design/ui-modernization-plan.md
   - Setup guides:
       - Phase 0 - WSL2 environment: setup/phase-0-wsl2.md
       - Phase 2 - PostgreSQL: setup/phase-2-postgres.md
