@@ -8,9 +8,13 @@ export function createBuiCss(t: ColorTokens) {
     '--bui-bg-app': t.appBackground,
     '--bui-bg-neutral-1': t.surface,
     '--bui-bg-neutral-2': t.surfaceHover,
+    // Marked deprecated by the lint rule, but the installed Backstage UI still
+    // colors its primary buttons with them. Check again when upgrading.
+    /* eslint-disable @backstage/no-deprecated-bui-tokens */
     '--bui-bg-solid': t.accent,
     '--bui-bg-solid-hover': t.accentHover,
     '--bui-fg-solid': t.accentContrast,
+    /* eslint-enable @backstage/no-deprecated-bui-tokens */
     '--bui-fg-primary': t.text,
     '--bui-fg-secondary': t.textSecondary,
     '--bui-border-1': t.border,

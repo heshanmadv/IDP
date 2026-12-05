@@ -48,7 +48,21 @@ function createPalette(t: ColorTokens) {
 
   return {
     ...base,
-    primary: { main: t.accent, contrastText: t.accentContrast },
+    // `light` is set because relation graphs fill their nodes with it; the
+    // derived default was too pale for the label on it.
+    primary: {
+      main: t.accent,
+      light: t.mode === 'light' ? t.accent : t.accentHover,
+      contrastText: t.accentContrast,
+    },
+    // Replaces the stock pink.
+    secondary: {
+      main: t.accentStrong,
+      light: t.accentStrong,
+      contrastText: t.accentContrast,
+    },
+    // The stock grey "selected" background was too strong for secondary text.
+    action: { selected: t.accentSubtle },
     background: { default: t.appBackground, paper: t.surface },
     text: { primary: t.text, secondary: t.textSecondary },
     divider: t.border,
@@ -104,20 +118,17 @@ function createComponents(t: ColorTokens) {
   const cardBorder = `1px solid ${t.border}`;
 
   return {
-    MuiCssBaseline: {
+    // Theme switch in Settings: the stock grey labels were hard to read.
+    MuiToggleButton: {
       styleOverrides: {
-        // TechDocs pages (a shadow DOM) read their body font from this variable.
-        ':root': { '--md-text-font': '"Inter Variable"' },
-        html: { height: '100%', fontFamily },
-        body: {
-          height: '100%',
-          fontFamily,
-          fontSize: '0.875rem',
-          lineHeight: 1.5,
-          overscrollBehaviorY: 'none',
-          '& *': { scrollbarWidth: 'thin' },
+        root: {
+          color: t.textSecondary,
+          '&$selected': {
+            color: t.text,
+            backgroundColor: t.accentSubtle,
+            '&:hover': { backgroundColor: t.accentSubtle },
+          },
         },
-        a: { color: 'inherit', textDecoration: 'none' },
       },
     },
     MuiPaper: {

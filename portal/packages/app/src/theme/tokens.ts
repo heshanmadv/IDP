@@ -22,6 +22,9 @@ export type ColorTokens = {
   accentHover: string;
   accentContrast: string;
   accentSubtle: string;
+  // A second accent that stands apart from `accent`: the focused node in
+  // relation graphs, and Material UI's `secondary` color.
+  accentStrong: string;
   success: string;
   warning: string;
   danger: string;
@@ -48,6 +51,7 @@ export const lightTokens: ColorTokens = {
   accentHover: '#4338CA',
   accentContrast: '#FFFFFF',
   accentSubtle: '#EEF2FF',
+  accentStrong: '#312E81',
   success: '#15803D',
   warning: '#B45309',
   danger: '#B91C1C',
@@ -74,6 +78,7 @@ export const darkTokens: ColorTokens = {
   accentHover: '#A5B4FC',
   accentContrast: '#0B1120',
   accentSubtle: '#1E1F45',
+  accentStrong: '#E0E7FF',
   success: '#4ADE80',
   warning: '#FBBF24',
   danger: '#F87171',

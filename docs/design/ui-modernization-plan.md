@@ -1,7 +1,8 @@
 # Portal UI modernization plan
 
-> Status: **in progress** on branch `ui_modernize`. Phases 1-5 are built; Phase 6 is
-> not started. The review in section 2 describes the UI before this work.
+> Status: **in progress** on branch `ui_modernize`. Phases 1-5 are built and the
+> Phase 6 checks are done; the merge and deploy are not. The review in section 2
+> describes the UI before this work.
 > Written against Backstage 1.57, new frontend system.
 > Defaults chosen: indigo accent, product name "IDP Portal".
 
@@ -140,6 +141,23 @@ A fixed layout also stops a layout saved earlier by a user from hiding the new d
 - `yarn tsc`, `yarn lint:all`, `yarn test:all`, end-to-end test.
 - Merge, let the image build and Argo CD deploy, check the live portal.
 - **Done when:** the deployed portal shows the new UI.
+
+**As checked** (merge and deploy still to do):
+
+- `tsc`, lint, unit tests, format check and `build:backend` pass.
+- Contrast: all text color pairs in `tokens.ts` pass 4.5:1. On screen, in both modes,
+  fixed the Swagger method badges, the theme switch in Settings, the selected search
+  filter and the relation graph node colors. Card borders are decorative and stay faint.
+- Found and fixed: Backstage does not render CssBaseline, so rules under
+  `MuiCssBaseline` never applied (including the Phase 5 docs font). Page-wide CSS is
+  now in `theme/globalCss.ts`.
+- Keyboard focus is visible on the pages tried (Home and an entity page). The
+  missing-entity, 404, no-results and empty-notifications pages render in the theme.
+- The end-to-end test was **not run**: it needs Google Chrome in WSL. Its selectors
+  were checked by hand.
+- Known gaps: at about 800 px wide the entity page tables cut their columns short;
+  the 404 page's support link is Backstage's default (`app.support` is not set);
+  phone width was not rechecked in this phase.
 
 **Total: about 8 working days.** Phases 1-2 (about 2 days) give most of the visual gain,
 so stop there if time is short.

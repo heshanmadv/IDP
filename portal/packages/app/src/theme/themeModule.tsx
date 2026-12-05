@@ -6,10 +6,11 @@ import LightIcon from '@material-ui/icons/WbSunny';
 import DarkIcon from '@material-ui/icons/Brightness2';
 import { darkTheme, lightTheme } from './themes';
 import { createBuiCss } from './buiVariables';
+import { globalCss } from './globalCss';
 import { ColorTokens, darkTokens, lightTokens } from './tokens';
 
 function createProvider(theme: UnifiedTheme, tokens: ColorTokens) {
-  const css = createBuiCss(tokens);
+  const css = `${globalCss}\n${createBuiCss(tokens)}`;
   return ({ children }: { children: ReactNode }) => (
     <UnifiedThemeProvider theme={theme}>
       <style>{css}</style>
