@@ -214,6 +214,11 @@ auth:
       development:
         clientId: ${AUTH_GITHUB_CLIENT_ID}
         clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        # Ask for private repository access at sign-in. The CI cards need it,
+        # and renewing an expiring GitHub key cannot add it later (the cards
+        # then fail with "Not Found"). `repo` is full control of private
+        # repositories: before a company uses this, consider a GitHub App.
+        additionalScopes: [repo, read:org]
         signIn:
           resolvers:
             # GitHub login must equal a User entity name in the catalog
