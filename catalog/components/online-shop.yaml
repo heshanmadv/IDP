@@ -6,6 +6,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: orders-service
+  title: Orders Service
   description: Creates and manages customer orders
   tags: [nodejs, sample]
 spec:
@@ -20,6 +21,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: payments-service
+  title: Payments Service
   description: Charges customers for orders
   tags: [python, sample]
 spec:
@@ -33,6 +35,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: shop-frontend
+  title: Shop Frontend
   description: Web storefront used by customers
   tags: [react, sample]
 spec:

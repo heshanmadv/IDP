@@ -6,12 +6,12 @@ Already active from the Backstage scaffold; no code change needed:
 - collators for the **catalog** and **TechDocs** (docs are indexed after they are built once)
 - UI: sidebar search icon (modal) and the search bar on the Home page
 
-## Home page (`portal/app-config.yaml`, `portal/packages/app/src/modules/home/homeModule.tsx`)
+## Home page (`portal/packages/app/src/modules/home/`)
 - Home is now the landing page `/`; the catalog is at `/catalog`.
-- Widgets: search bar, welcome card (our own text), quick links (Create a service, Catalog, Docs, GitHub org, this repo), starred entities, recently visited, most visited.
-- Removed: random joke and world clock widgets.
+- Fixed layout (`HomeLayout.tsx`): greeting, search bar, quick actions (Create, Catalog, Docs, GitHub org), your team's software, recently visited, starred entities, short tips.
+- A user who owns nothing (for example Guest) sees the catalog's components instead.
 - Visit tracking enabled (`api:home/visits`, `app-root-element:home/visit-listener`).
-- Edit the welcome text in `homeModule.tsx`; edit layout and links under `page:home` / `home-page-widget:home/toolkit` in app-config.
+- Edit text and links in `HomeLayout.tsx`.
 
 ## Permissions
 The allow-all policy is replaced by our own: `portal/packages/backend/src/permissionPolicy.ts` (registered in `index.ts`). `permission.enabled: true` was already set.
@@ -31,7 +31,7 @@ Notes
 - Groups are matched by reference `group:default/platform-team`; renaming the group requires changing `PLATFORM_ADMIN_GROUP`.
 
 ## Verify
-1. Home `/` shows the new welcome card, quick links, starred/visited widgets.
+1. Home `/` shows the greeting, search bar, four quick actions, the software list and the recently visited/starred cards.
 2. Search: type `orders` -> `orders-service`, `orders-api`, `orders-db`; type a word from the docs (e.g. `inotify`) -> a docs hit (after `idp-docs` docs were opened once).
 3. Signed in as `heshanmadv` (admin): *Unregister entity* is available on any component.
 4. Signed in as **Guest**: open `orders-service` -> menu (three dots) -> *Unregister entity* is disabled/greyed (Guest owns nothing).

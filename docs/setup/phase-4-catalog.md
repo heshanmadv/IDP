@@ -30,7 +30,7 @@ The `components/` entries are **sample data** (labelled `sample`). Real services
 
 ## Verify (browser)
 1. Catalog → Kind **Domain**: `platform`, `commerce`. Kind **System**: `idp`, `online-shop`.
-2. Kind **Component**: `idp-portal`, `orders-service`, `payments-service`, `shop-frontend` (+ `example-website`).
+2. Kind **Component**: IDP Portal, IDP Documentation, Orders Service, Payments Service, Shop Frontend. The portal shows each entity's `title`; the lowercase names above are still used in YAML, URLs and relations.
 3. Open `orders-service` → **Dependencies** tab / graph; **APIs** tab shows `orders-api`.
 4. APIs → `orders-api` → **Definition**: rendered OpenAPI with consumers (`payments-service`, `shop-frontend`).
 5. Catalog Graph on system `online-shop`: owner → system → components → API/resource.

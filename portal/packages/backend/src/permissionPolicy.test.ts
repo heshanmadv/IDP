@@ -83,7 +83,10 @@ describe('IdpPermissionPolicy', () => {
 
   it('allows other actions for regular users', async () => {
     const { policy, user } = userWith(['user:default/someone']);
-    for (const permission of [catalogEntityReadPermission, taskCreatePermission]) {
+    for (const permission of [
+      catalogEntityReadPermission,
+      taskCreatePermission,
+    ]) {
       const r = await policy.handle({ permission }, user);
       expect(r.result).toBe(AuthorizeResult.ALLOW);
     }

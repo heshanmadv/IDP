@@ -4,6 +4,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Domain
 metadata:
   name: platform
+  title: Platform
   description: Internal tooling and developer platform
 spec:
   owner: platform-team
@@ -12,6 +13,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Domain
 metadata:
   name: commerce
+  title: Commerce
   description: Customer-facing shopping business area (sample data)
 spec:
   owner: team-orders
