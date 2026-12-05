@@ -26,5 +26,15 @@ export function createBuiCss(t: ColorTokens) {
     .map(([name, value]) => `${name}: ${value};`)
     .join(' ');
 
-  return `[data-theme-mode='${t.mode}'] { ${body} }`;
+  const scope = `[data-theme-mode='${t.mode}']`;
+
+  // Make Backstage UI cards look like the Material UI cards next to them: same
+  // border, and a normal-sized heading instead of a very large one (seen on
+  // "Recent Workflow Runs").
+  const cards = [
+    `${scope} .bui-Card { border: 1px solid ${t.border}; border-radius: 10px; }`,
+    `${scope} .bui-CardHeader .bui-Text[data-variant='title-medium'] { font-size: 1rem; font-weight: 600; }`,
+  ];
+
+  return [`${scope} { ${body} }`, ...cards].join('\n');
 }

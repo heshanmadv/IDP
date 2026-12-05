@@ -10,6 +10,7 @@ import { catalogApiRef, EntityRefLink } from '@backstage/plugin-catalog-react';
 import { makeStyles, Theme } from '@material-ui/core/styles';
 import Typography from '@material-ui/core/Typography';
 import useAsync from 'react-use/esm/useAsync';
+import { LifecyclePill } from '../catalog/LifecyclePill';
 
 const MAX_ROWS = 6;
 
@@ -28,15 +29,6 @@ const useStyles = makeStyles((theme: Theme) => ({
     // Leave the width for the name on a phone.
     [theme.breakpoints.down('xs')]: { display: 'none' },
   },
-  lifecycle: {
-    borderRadius: 999,
-    border: '1px solid currentColor',
-    padding: '0 10px',
-    fontSize: 12,
-    color: theme.palette.text.secondary,
-  },
-  production: { color: theme.palette.status.ok },
-  experimental: { color: theme.palette.status.warning },
   footer: { marginTop: theme.spacing(1.5) },
 }));
 
@@ -64,12 +56,6 @@ export const TeamSoftwareCard = () => {
   const items: Entity[] = [...(value?.items ?? [])].sort((a, b) =>
     a.metadata.name.localeCompare(b.metadata.name),
   );
-  const lifecycleClass = (lifecycle: string) => {
-    if (lifecycle === 'production') return classes.production;
-    if (lifecycle === 'experimental') return classes.experimental;
-    return '';
-  };
-
   return (
     <InfoCard title={value?.title ?? "Your team's software"}>
       {loading && <Progress />}
@@ -90,15 +76,7 @@ export const TeamSoftwareCard = () => {
               <span className={classes.type}>
                 {entity.spec?.type?.toString()}
               </span>
-              {lifecycle && (
-                <span
-                  className={`${classes.lifecycle} ${lifecycleClass(
-                    lifecycle,
-                  )}`}
-                >
-                  {lifecycle}
-                </span>
-              )}
+              {lifecycle && <LifecyclePill lifecycle={lifecycle} />}
             </li>
           );
         })}

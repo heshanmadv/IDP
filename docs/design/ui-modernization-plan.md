@@ -1,7 +1,7 @@
 # Portal UI modernization plan
 
-> Status: **in progress** on branch `ui_modernize`. Phases 1-4 are built; Phases 5 and 6
-> are not started. The review in section 2 describes the UI before this work.
+> Status: **in progress** on branch `ui_modernize`. Phases 1-5 are built; Phase 6 is
+> not started. The review in section 2 describes the UI before this work.
 > Written against Backstage 1.57, new frontend system.
 > Defaults chosen: indigo accent, product name "IDP Portal".
 
@@ -124,6 +124,15 @@ A fixed layout also stops a layout saved earlier by a user from hiding the new d
 - **Data:** add `title` and descriptions to catalog entities; drop the
   `examples/` entries from local config.
 - **Done when:** each page matches the tokens and has an "after" screenshot.
+
+**As built** (differs from the list above where noted):
+
+- Entity card order, hidden empty tables, hidden TechDocs/APIs tabs and the Catalog Graph
+  starting points are settings in `portal/app-config.yaml`, not a custom layout.
+- The catalog columns are the one page override (`packages/app/src/modules/catalog/`).
+  A phone shows Name and Owner. Lifecycle is a colored label; type stays plain text.
+- Create got boxed inputs, Docs got the Inter font; Search needed no change.
+- "After" screenshots are not saved.
 
 ### Phase 6 - Quality and release (0.5 day)
 - Text contrast at least 4.5:1 in both modes; visible keyboard focus.

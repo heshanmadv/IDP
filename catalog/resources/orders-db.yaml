@@ -4,6 +4,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Resource
 metadata:
   name: orders-db
+  title: Orders Database
   description: PostgreSQL database that stores orders (sample)
 spec:
   type: database

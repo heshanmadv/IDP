@@ -106,6 +106,8 @@ function createComponents(t: ColorTokens) {
   return {
     MuiCssBaseline: {
       styleOverrides: {
+        // TechDocs pages (a shadow DOM) read their body font from this variable.
+        ':root': { '--md-text-font': '"Inter Variable"' },
         html: { height: '100%', fontFamily },
         body: {
           height: '100%',
@@ -155,6 +157,9 @@ function createComponents(t: ColorTokens) {
         },
       },
     },
+    // Text fields are boxed everywhere, so a form does not mix underlined and
+    // boxed inputs (seen in the Create form).
+    MuiTextField: { defaultProps: { variant: 'outlined' as const } },
     MuiOutlinedInput: {
       styleOverrides: { root: { borderRadius: radius.control } },
     },
@@ -185,7 +190,11 @@ function createComponents(t: ColorTokens) {
           borderBottom: cardBorder,
           overflow: 'hidden',
         },
-        sizeSmall: { padding: '8px 16px' },
+        // Tighter on a phone, so three columns fit without sideways scrolling.
+        sizeSmall: {
+          padding: '8px 16px',
+          '@media (max-width: 599.95px)': { padding: '8px' },
+        },
         head: {
           color: t.textSecondary,
           fontWeight: 600,
@@ -203,6 +212,11 @@ function createComponents(t: ColorTokens) {
           fontWeight: 500,
         },
       },
+    },
+    // On a phone the catalog's search box drops below the table title instead
+    // of cutting the title off.
+    PluginCatalogTableToolbar: {
+      styleOverrides: { root: { flexWrap: 'wrap' as const, rowGap: 8 } },
     },
     // Flat page header (sign-in and older pages) instead of the wave banner.
     BackstageHeader: {

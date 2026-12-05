@@ -17,6 +17,118 @@ app:
     - api:home/visits: true
     - app-root-element:home/visit-listener: true
 
+    # Catalog Graph starts from the two domains, so the page is not an empty canvas.
+    - page:catalog-graph:
+        config:
+          rootEntityRefs: [domain:default/platform, domain:default/commerce]
+
+    # Entity pages. Extensions listed here appear first, in this order, so keep
+    # the Overview tab at the top of the tab list.
+    - entity-content:catalog/overview
+    # TechDocs tab only where there are docs.
+    - entity-content:techdocs:
+        config:
+          filter:
+            metadata.annotations.backstage.io/techdocs-ref:
+              $exists: true
+    - entity-content:api-docs/definition
+    # APIs tab only for components that provide or consume an API.
+    - entity-content:api-docs/apis:
+        config:
+          filter:
+            kind: component
+            relations:
+              $contains:
+                type: { $in: [providesApi, consumesApi] }
+
+    # Cards: right column (About, Links), then CI, then relations, graph last.
+    # Each relation table is shown only when it has something to list.
+    - entity-card:catalog/about
+    - entity-card:catalog/links
+    - entity-card:org/group-profile
+    - entity-card:org/user-profile
+    - entity-card:github-actions/recent-workflow-runs
+    - entity-card:api-docs/definition
+    - entity-card:api-docs/provided-apis:
+        config:
+          filter:
+            kind: component
+            relations: { $contains: { type: providesApi } }
+    - entity-card:api-docs/consumed-apis:
+        config:
+          filter:
+            kind: component
+            relations: { $contains: { type: consumesApi } }
+    - entity-card:api-docs/providing-components:
+        config:
+          filter:
+            kind: api
+            relations: { $contains: { type: apiProvidedBy } }
+    - entity-card:api-docs/consuming-components:
+        config:
+          filter:
+            kind: api
+            relations: { $contains: { type: apiConsumedBy } }
+    - entity-card:catalog/depends-on-components:
+        config:
+          filter:
+            kind: component
+            relations:
+              $contains:
+                type: dependsOn
+                targetRef: { $hasPrefix: 'component:' }
+    - entity-card:catalog/depends-on-resources:
+        config:
+          filter:
+            kind: component
+            relations:
+              $contains:
+                type: dependsOn
+                targetRef: { $hasPrefix: 'resource:' }
+    - entity-card:catalog/has-subcomponents:
+        config:
+          filter:
+            kind: component
+            relations:
+              $contains:
+                type: hasPart
+                targetRef: { $hasPrefix: 'component:' }
+    - entity-card:catalog/has-subdomains:
+        config:
+          filter:
+            kind: domain
+            relations:
+              $contains:
+                type: hasPart
+                targetRef: { $hasPrefix: 'domain:' }
+    - entity-card:catalog/has-systems:
+        config:
+          filter:
+            kind: domain
+            relations:
+              $contains:
+                type: hasPart
+                targetRef: { $hasPrefix: 'system:' }
+    - entity-card:catalog/has-components:
+        config:
+          filter:
+            kind: system
+            relations:
+              $contains:
+                type: hasPart
+                targetRef: { $hasPrefix: 'component:' }
+    - entity-card:catalog/has-resources:
+        config:
+          filter:
+            kind: system
+            relations:
+              $contains:
+                type: hasPart
+                targetRef: { $hasPrefix: 'resource:' }
+    - entity-card:org/members-list
+    - entity-card:org/ownership
+    - entity-card:catalog-graph/relations
+
 organization:
   name: IDP Portal
 
@@ -34,6 +146,9 @@ backend:
     # host: 127.0.0.1
   csp:
     connect-src: ["'self'", 'http:', 'https:']
+    # The default allows only this app's own images and data: URLs. GitHub's
+    # avatar host is added so signed-in users see their picture.
+    img-src: ["'self'", 'data:', 'https://avatars.githubusercontent.com']
     # Content-Security-Policy directives follow the Helmet format: https://helmetjs.github.io/#reference
     # Default Helmet Content-Security-Policy values can be removed by setting the key to false
   cors:
@@ -138,23 +253,9 @@ catalog:
         schedule:
           frequency: { minutes: 10 }
           timeout: { minutes: 3 }
+  # File locations are relative to the backend process (packages/backend).
+  # The Backstage scaffold's example data in portal/examples/ is not loaded.
   locations:
-    # Local example data, file locations are relative to the backend process, typically `packages/backend`
-    - type: file
-      target: ../../examples/entities.yaml
-
-    # Local example template
-    - type: file
-      target: ../../examples/template/template.yaml
-      rules:
-        - allow: [Template]
-
-    # Local example organizational data
-    - type: file
-      target: ../../examples/org.yaml
-      rules:
-        - allow: [User, Group]
-
     # Our catalog (Phase 4): domains, systems, components, APIs, resources.
     # Paths are relative to packages/backend -> ../../../catalog (= IDP/catalog)
     - type: file

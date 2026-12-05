@@ -4,6 +4,7 @@ apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:
   name: idp
+  title: Developer Platform
   description: The internal developer platform (this portal and its tooling)
 spec:
   owner: platform-team
@@ -13,6 +14,7 @@ apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:
   name: online-shop
+  title: Online Shop
   description: Sample online shop made of several services
 spec:
   owner: team-orders

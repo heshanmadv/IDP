@@ -4,6 +4,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:
   name: engineering
+  title: Engineering
   description: All engineering teams
 spec:
   type: organization
@@ -13,6 +14,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:
   name: platform-team
+  title: Platform Team
   description: Owns and operates the internal developer platform
 spec:
   type: team
@@ -23,6 +25,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:
   name: team-orders
+  title: Orders Team
   description: Demo team that owns the order services (sample data)
 spec:
   type: team
@@ -33,6 +36,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:
   name: team-payments
+  title: Payments Team
   description: Demo team that owns the payment services (sample data)
 spec:
   type: team

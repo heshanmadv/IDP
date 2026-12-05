@@ -2,6 +2,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: idp-portal
+  title: IDP Portal
   description: The Backstage portal of our internal developer platform
   annotations:
     github.com/project-slug: heshanmadv/IDP
@@ -27,6 +28,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Resource
 metadata:
   name: idp-database
+  title: IDP Database
   description: PostgreSQL database used by the portal (Kubernetes StatefulSet; docker-compose.yml locally)
 spec:
   type: database
