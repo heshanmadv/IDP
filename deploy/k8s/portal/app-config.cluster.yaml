@@ -19,6 +19,10 @@ auth:
       production:
         clientId: ${AUTH_GITHUB_CLIENT_ID}
         clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        # Same as app-config.yaml: without this, the CI cards fail with
+        # "Not Found" on private repositories. `repo` is full control of
+        # private repositories: before a company uses this, consider a GitHub App.
+        additionalScopes: [repo, read:org]
         signIn:
           resolvers:
             - resolver: usernameMatchingUserEntityName
