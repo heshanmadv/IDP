@@ -149,14 +149,15 @@ the same recommendation.
 5. If nothing fits, show the closest path and exactly what is missing.
 
 ```text
-$ idp recommend --language java --architecture microservices --target kubernetes --registry jfrog
+$ ./scripts/idp.sh recommend --language java --architecture microservices --target kubernetes --registry jfrog
 
 Best match: java-microservices-kubernetes@1.0.0
   fits      language, architecture, target
   change    registry: ghcr -> jfrog
   included  image-scan, health-checks
-Not suitable: java-monolith-vm
+Not suitable: java-monolith-vm@1.0.0
   architecture is monolith, you asked for microservices
+  target is vm, you asked for kubernetes
 ```
 
 ## 5. Where the code goes
@@ -378,7 +379,7 @@ Build in this order, one at a time:
 
 | # | Add | Proof |
 |---|---|---|
-| 1 | Matcher and `idp recommend` | Correct path and reason for each example |
+| 1 ✅ | Matcher and `idp recommend` | Correct path and reason for each example |
 | 2 | `monitoring` module: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
 | 3 | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
 | 4 | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |

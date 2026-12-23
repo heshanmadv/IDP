@@ -11,6 +11,14 @@ export {
   type PlannedFile,
 } from './plan';
 export { checkProject } from './check';
+export {
+  recommend,
+  describeRecommendation,
+  type Match,
+  type Mismatch,
+  type Needs,
+  type Recommendation,
+} from './recommend';
 export { readVersions, NOT_BUILT } from './versions';
 export { readFolder } from './files';
 export {

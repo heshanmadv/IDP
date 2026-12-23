@@ -236,7 +236,7 @@ a golden path, the developer changes the options, and the platform creates the p
 |---|---|---|
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 (code ready, first deployment open) | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
-| A2 | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
+| A2 (started: `idp recommend` ready) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
@@ -308,7 +308,7 @@ Recommendation: choose the cloud the company or university already uses.
 | 5 | **CI visibility** | The service page shows its latest GitHub Actions runs | Built |
 | 6 | **Access rules** | Only the owner can unregister a component | Built |
 | 7 | **GitOps and monitoring of the portal** | A push deploys the portal; an alert fires when it is down | Built |
-| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Planned (A2) |
+| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built as a command, form in A3 |
 | 9 | **Options per project** | Orders uses Consul, Payments does not | Planned (A2) |
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Planned (A3) |
 | 11 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |

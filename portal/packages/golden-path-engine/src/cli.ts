@@ -9,12 +9,16 @@ import { git, localSource } from './git';
 import { createLock, LOCK_FILE, writeLock } from './lock';
 import { loadPlatform } from './platform';
 import { planChanges, planRemovals } from './plan';
+import { describeRecommendation, recommend } from './recommend';
 import { render } from './render';
 import { resolveProject } from './resolve';
 import { ResolvedProject } from './types';
 
 const HELP = `Usage: idp <command> <project folder> [options]
+       idp recommend --language <l> --architecture <a> --target <t> [--<option> <value>]
 
+  recommend  Find the golden path for your needs, for example
+               --language java --architecture microservices --target kubernetes --registry ghcr
   validate   Check idp.yaml and score/*.yaml, and show what would be created
   render     Create or update the project files. Edited files are kept.
   check      Test the project against the company rules
@@ -45,6 +49,13 @@ export async function main(args: string[], repository: string) {
 }
 
 async function run(args: string[], repository: string) {
+  if (
+    args[0] === 'recommend' &&
+    !args.some(a => a === '--help' || a === '-h')
+  ) {
+    runRecommend(args.slice(1), repository);
+    return;
+  }
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -62,14 +73,7 @@ async function run(args: string[], repository: string) {
   }
   if (!folder || rest.length) throw new IdpError(['give one project folder']);
 
-  const platformFolder = path.resolve(
-    values.platform ?? path.join(repository, 'platform'),
-  );
-  const { commit, modified } = platformVersion([
-    platformFolder,
-    path.join(repository, 'portal/packages/golden-path-engine'),
-  ]);
-  const platform = loadPlatform(readFolder(platformFolder), commit);
+  const { platform, modified } = openPlatform(repository, values.platform);
 
   if (command === 'validate') {
     const resolved = resolveProject(readFolder(folder), platform);
@@ -132,6 +136,54 @@ async function run(args: string[], repository: string) {
   } else {
     throw new IdpError([`unknown command "${command}"`]);
   }
+}
+
+function runRecommend(args: string[], repository: string) {
+  // The options come from the golden paths, so any name is accepted here.
+  const names = args
+    .filter(a => a.startsWith('--'))
+    .map(a => a.slice(2).split('=')[0]);
+  const { values } = parseArgs({
+    args,
+    options: Object.fromEntries(
+      names.map(name => [name, { type: 'string' as const }]),
+    ),
+  });
+  const {
+    platform: folder,
+    language,
+    architecture,
+    target,
+    ...options
+  } = values as Record<string, string | undefined>;
+  const missing = Object.entries({ language, architecture, target })
+    .filter(([, value]) => !value)
+    .map(([name]) => `--${name} is needed`);
+  if (!language || !architecture || !target) throw new IdpError(missing);
+
+  const { platform } = openPlatform(repository, folder);
+  const answer = recommend(
+    {
+      requirements: { language, architecture, target },
+      options: options as Record<string, string>,
+    },
+    platform,
+  );
+  print(describeRecommendation(answer, platform));
+}
+
+function openPlatform(repository: string, folder?: string) {
+  const platformFolder = path.resolve(
+    folder ?? path.join(repository, 'platform'),
+  );
+  const { commit, modified } = platformVersion([
+    platformFolder,
+    path.join(repository, 'portal/packages/golden-path-engine'),
+  ]);
+  return {
+    platform: loadPlatform(readFolder(platformFolder), commit),
+    modified,
+  };
 }
 
 /** The last commit that changed the platform data or this engine. */

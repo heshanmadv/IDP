@@ -24,6 +24,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 ## Commands
 | Command | What it does |
 |---|---|
+| `./scripts/idp.sh recommend --language java --architecture microservices --target kubernetes` | finds the golden path for your needs, with reasons; add wishes such as `--registry ghcr` |
 | `./scripts/idp.sh validate <folder>` | checks `idp.yaml` and `score/`, changes nothing |
 | `./scripts/idp.sh render <folder>` | creates or updates the files; keeps files that the team edited |
 | `./scripts/idp.sh check <folder>` | tests the project against the company rules |
@@ -115,6 +116,15 @@ Own Kubernetes files go in `deploy/k8s/extra/`.
 - An image is trusted because its build passed. Someone who may write to the organization's packages could still
   replace an image. Signed images would close this gap.
 - To remove a project from the cluster, delete its file in `idp-projects`.
+
+## Recommendation (A2)
+`recommend` uses fixed rules, so the same needs always give the same answer.
+
+1. A golden path must fit the language, architecture and target, and offer every wish.
+2. The path that needs the fewest changes to its defaults wins. On a tie, all are shown and you decide.
+3. If nothing fits, the closest path is shown with exactly what is missing.
+
+It never recommends a combination that `render` would refuse. Copy the two lines it prints into `idp.yaml`.
 
 ## Troubleshooting
 | Symptom | Look at |
