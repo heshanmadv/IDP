@@ -163,12 +163,6 @@ backend:
       port: ${POSTGRES_PORT}
       user: ${POSTGRES_USER}
       password: ${POSTGRES_PASSWORD}
-  # see https://backstage.io/docs/ai/mcp-actions#actions-configuration for more details
-  actions:
-    pluginSources:
-      - auth
-      - catalog
-      - scaffolder
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
 integrations:
@@ -181,14 +175,6 @@ integrations:
     # - host: ghe.example.net
     #   apiBaseUrl: https://ghe.example.net/api/v3
     #   token: ${GHE_TOKEN}
-
-proxy:
-  ### Example for how to add a proxy endpoint for the frontend.
-  ### A typical reason to do this is to handle HTTPS and CORS for internal services.
-  # endpoints:
-  #   '/test':
-  #     target: 'https://example.com'
-  #     changeOrigin: true
 
 # Reference documentation http://backstage.io/docs/features/techdocs/configuration
 # Note: After experimenting with basic setup, use CI/CD to generate docs
@@ -205,9 +191,7 @@ auth:
   # see https://backstage.io/docs/auth/ to learn about auth providers
   environment: development
   providers:
-    # See https://backstage.io/docs/auth/guest/provider
-    # Local development only: remove before production (Phase 12).
-    guest: {}
+    # Guest sign-in is only in app-config.development.yaml (local runs).
     # See https://backstage.io/docs/auth/github/provider
     # Values come from .env (OAuth App created in GitHub, see docs/setup/phase-3-github.md)
     github:
@@ -223,18 +207,6 @@ auth:
           resolvers:
             # GitHub login must equal a User entity name in the catalog
             - resolver: usernameMatchingUserEntityName
-  # see https://backstage.io/docs/ai/mcp-actions#client-id-metadata-documents
-  # to learn more about client id metadata documents
-  clientIdMetadataDocuments:
-    enabled: false
-    # Optional: restrict which `client_id` URLs are allowed (defaults to ['*'])
-    # allowedClientIdPatterns:
-    #   - 'https://example.com/*'
-    #   - 'https://*.trusted-domain.com/*'
-    # Optional: restrict which redirect URIs are allowed (defaults to ['*'])
-    # allowedRedirectUriPatterns:
-    #   - 'http://localhost:*'
-    #   - 'https://*.example.com/*'
 
 scaffolder:
   # see https://backstage.io/docs/features/software-templates/configuration for software template options
@@ -259,7 +231,6 @@ catalog:
           frequency: { minutes: 10 }
           timeout: { minutes: 3 }
   # File locations are relative to the backend process (packages/backend).
-  # The Backstage scaffold's example data in portal/examples/ is not loaded.
   locations:
     # Our catalog (Phase 4): domains, systems, components, APIs, resources.
     # Paths are relative to packages/backend -> ../../../catalog (= IDP/catalog)
@@ -307,8 +278,3 @@ kubernetes:
 permission:
   # setting this to `false` will disable permissions
   enabled: true
-
-# see https://backstage.io/docs/ai/mcp-actions for more details
-mcpActions:
-  name: 'My Company Backstage' # defaults to "backstage"
-  description: 'Tools for managing your software catalog, creating new services from templates, and exploring your developer portal' # optional

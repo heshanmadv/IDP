@@ -14,8 +14,14 @@
  * limitations under the License.
  */
 
+import { resolve as resolvePath } from 'path';
 import { defineConfig } from '@playwright/test';
 import { generateProjects } from '@backstage/e2e-test-utils/playwright';
+
+// Guest sign-in, used by the tests, is only in app-config.development.yaml.
+const devConfig = ['app-config.yaml', 'app-config.development.yaml']
+  .map(file => `--config "${resolvePath(__dirname, file)}"`)
+  .join(' ');
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -32,13 +38,13 @@ export default defineConfig({
     ? []
     : [
         {
-          command: 'yarn start app',
+          command: `yarn start app ${devConfig}`,
           url: 'http://localhost:3000',
           reuseExistingServer: true,
           timeout: 120_000,
         },
         {
-          command: 'yarn start backend',
+          command: `yarn start backend ${devConfig}`,
           port: 7007,
           reuseExistingServer: true,
           timeout: 60_000,

@@ -15,4 +15,8 @@ if [ ${#missing[@]} -gt 0 ]; then
   exit 1
 fi
 
-cd portal && yarn start
+cd portal
+# app-config.development.yaml adds Guest sign-in. app-config.local.yaml is optional and personal.
+configs=(--config "$PWD/app-config.yaml" --config "$PWD/app-config.development.yaml")
+[ -f app-config.local.yaml ] && configs+=(--config "$PWD/app-config.local.yaml")
+yarn start "${configs[@]}"

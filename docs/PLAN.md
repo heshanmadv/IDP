@@ -234,7 +234,7 @@ a golden path, the developer changes the options, and the platform creates the p
 
 | Step | Work | Done when |
 |---|---|---|
-| Prepare | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
+| Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
@@ -320,4 +320,4 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, step *Prepare*, then milestone A1 in the [adaptive design](design/adaptive-idp.md).
+Phase 14, milestone A1 in the [adaptive design](design/adaptive-idp.md).

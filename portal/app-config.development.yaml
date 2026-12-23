@@ -1,0 +1,7 @@
+# Local development only. scripts/dev.sh loads it after app-config.yaml.
+# It is kept out of the portal image (see .dockerignore).
+auth:
+  providers:
+    # Sign in without a GitHub account.
+    # See https://backstage.io/docs/auth/guest/provider
+    guest: {}

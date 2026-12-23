@@ -26,7 +26,7 @@ docker compose down                # stop (data stays in the pgdata volume)
 ## Design decisions
 - **Repo mounted read-only at `/workspace`**: catalog files, templates and docs are read from the files you edit; no rebuild needed for catalog/template/docs changes. Exception: `mkdocs.yml` is mounted writable because TechDocs rewrites it in place when building (a fully read-only mount fails with `EROFS`).
 - **TechDocs builds with `runIn: local`**: Docker-in-Docker is not possible here.
-- **Guest** needs `dangerouslyAllowOutsideDevelopment` because the container runs with `NODE_ENV=production`. Remove Guest completely before a real deployment (Phase 12).
+- **Guest** needs `dangerouslyAllowOutsideDevelopment` because the container runs with `NODE_ENV=production`. The Kubernetes deployment does not load this file (Phase 12).
 - **Same database as dev**: no data loss when switching, but never run both at once.
 - For real deployments catalog data comes from GitHub (`type: url`) instead of a mounted folder (Phase 12).
 

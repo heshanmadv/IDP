@@ -1,7 +1,7 @@
 # Portal UI modernization plan
 
-> Status: **merged to `main`** on 2026-12-05 and the image was built. Still to confirm:
-> the new UI on the deployed portal. The review in section 2 describes the UI before this work.
+> Status: **done.** Merged to `main` on 2026-12-05; the new sign-in page was seen on the deployed
+> portal on 2026-12-23. The review in section 2 describes the UI before this work.
 > Written against Backstage 1.57, new frontend system.
 > Defaults chosen: indigo accent, product name "IDP Portal".
 
