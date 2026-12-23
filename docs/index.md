@@ -16,6 +16,7 @@ Welcome. This is the documentation of our internal developer platform, built on
 ## Where to start
 
 - New to the project? Read the [master plan](PLAN.md).
+- What comes next? See the [adaptive golden path design](design/adaptive-idp.md).
 - Setting up a machine? Follow [Phase 0](setup/phase-0-wsl2.md).
 - Adding services or teams? See [Phase 4 - Software catalog](setup/phase-4-catalog.md).
 - Creating a new service? See [Phase 5 - Templates](setup/phase-5-templates.md).

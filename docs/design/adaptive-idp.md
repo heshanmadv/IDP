@@ -1,119 +1,533 @@
-# Adaptive golden paths - design (draft for review)
+# Adaptive golden paths: design
 
-> Status: **proposal**, nothing here is implemented yet. It replaces the old Phase 14.
+> Status: **design agreed, nothing here is implemented yet.** It is Phase 14 of the [master plan](../PLAN.md).
 
-## 1. Problem
+## 1. Problem and goal
+
 Teams share a language but not a deployment shape. Two Spring Boot projects can differ in architecture
-(monolith / microservices), target (Kubernetes / VM or EC2), service discovery (Consul / none) and
-monitoring (on / off). One fixed template per combination does not scale: 4 yes/no choices already mean
-16 templates. Today developers copy files from an older project to find "the company way".
+(monolith or microservices), target (Kubernetes or VM), registry, service discovery and monitoring. One fixed
+template for each combination does not scale: 4 yes/no choices already mean 16 templates. Today, developers
+copy files from an older project to find "the company way".
 
-## 2. Idea
-A project **declares what it needs**. The platform composes small modules, applies company standards and
-generates the delivery files. Same input, same output.
+The goal: a developer gives requirements, the platform recommends a golden path, the developer changes the
+options, and the platform creates a working project.
 
+```text
+Requirements (portal form)
+   -> Matcher          recommends a golden path, with reasons (rules, no AI)
+   -> Developer        accepts it or picks another, and changes options
+   -> Engine           checks rules, selects modules, creates files
+   -> GitHub           new repository, or a pull request for an existing one
+   -> GitHub Actions   test, build, scan, push the image
+   -> Approval gate    checks the company rules again
+   -> Deployment       Argo CD to Kubernetes, or Docker Compose on a VM
 ```
-idp.yaml (intent) + standards (rules) + modules (building blocks)
-        -> renderer (deterministic) -> Dockerfile, CI, deploy files, dashboards, catalog entry
-        -> Git -> CI -> Argo CD / VM deploy
+
+Test of success: **three teams get three different projects from two golden paths, without anyone writing deployment files.**
+
+## 2. Golden path or template?
+
+| | Template | Golden path |
+|---|---|---|
+| What it is | Starting files | The recommended way to build, deploy and run a project |
+| Contains | Code, Dockerfile | Templates, build, deployment, security, monitoring, rules and docs |
+| Used | Once, at the start | During the project's whole life, including updates |
+
+- The platform team keeps a **small number** of golden paths, and many teams share them.
+- Changing options creates a **project configuration**, not a new golden path. One team's choice never affects
+  another team.
+- When many teams choose the same options, the platform team can publish that combination as a new golden path.
+- The platform can only offer an option that has a tested module. A team can add its own files for anything
+  else, and the engine never overwrites those files.
+
+## 3. Building blocks
+
+| Block | Written by | Meaning |
+|---|---|---|
+| Golden path | Platform team | Recommended base with defaults, options and required items |
+| Module | Platform team | One ability: Spring Boot, Kubernetes, JFrog, Consul ... |
+| Company standards | Platform team | What is allowed, default or required for everyone |
+| `idp.yaml` + `score/*.yaml` | Project team | What this project wants |
+| `idp.lock` | Engine | What was generated, for safe updates |
+
+### 3.1 Golden path
+
+```yaml
+apiVersion: idp/v1
+kind: GoldenPath
+metadata:
+  name: java-microservices-kubernetes
+  version: 1.0.0
+  title: Java microservices on Kubernetes
+fits: { language: java, architecture: microservices, target: kubernetes }
+modules: [spring-boot, target-kubernetes]
+options:
+  registry:   { default: ghcr,  allowed: [ghcr, jfrog] }
+  discovery:  { default: none,  allowed: [none, consul] }
+  database:   { default: none,  allowed: [none, postgres] }
+  monitoring: { default: basic, allowed: [none, basic, full] }
 ```
 
-## 3. The project descriptor
+### 3.2 Project file
+
 ```yaml
 apiVersion: idp/v1
 kind: Project
-metadata: { name: order-service, owner: team-orders, system: online-shop }
-build:    { language: java, framework: spring-boot, javaVersion: 21, tool: maven }
-architecture: microservices        # or monolith
-services:
-  - { name: orders, port: 8080 }
-  - { name: payments, port: 8081 }
-runtime:  { target: kubernetes }   # or vm
-capabilities:
-  discovery: consul                # or none
-  database: postgres               # or none
-  monitoring: true
-environments: [dev, prod]
+metadata: { name: online-orders, owner: team-orders, system: online-shop }
+requirements: { language: java, architecture: microservices, target: kubernetes }
+goldenPath: java-microservices-kubernetes@1.0.0
+options: { registry: jfrog, discovery: consul, monitoring: none }
+services: [orders, payments]
+environments: [dev]
 ```
-The second team's monolith is the same file with `architecture: monolith`, `target: vm`,
-`discovery: none`, `monitoring: false`.
 
-## 4. Parts
-| Part | What it is | Where |
-|---|---|---|
-| Schema | JSON Schema for `idp.yaml`; rejects bad input early | `platform/schema/` |
-| Modules | one capability each: templates + `module.yaml` (applies when, requires, conflicts, version) | `platform/modules/` |
-| Standards | company rules: defaults, required items, allowed values | `platform/standards/` |
-| Renderer | CLI: validate -> apply standards -> select modules -> render | `platform/renderer/` (TypeScript) |
-| Lock file | `idp.lock` in the project: module versions and file hashes | generated |
+### 3.3 Service file (Score format)
 
-First modules: `spring-boot` (base), `target-kubernetes`, `target-vm`, `consul`, `postgres`, `monitoring`.
-
-Example standards:
 ```yaml
-defaults: { capabilities: { monitoring: true } }
-allowed:  { build.javaVersion: [17, 21], runtime.target: [kubernetes, vm] }
-rules:
-  - when: { environment: prod }
-    require: { replicas: ">=2", healthChecks: true, resourceLimits: true }
+apiVersion: score.dev/v1b1
+metadata: { name: orders }
+service:
+  ports:
+    http: { port: 8080, targetPort: 8080 }
+containers:
+  app:
+    image: .
+    resources:
+      requests: { cpu: 50m, memory: 256Mi }
+      limits: { memory: 512Mi }
 ```
 
-## 5. Flows
-| Flow | What happens |
+### 3.4 Company standards
+
+```yaml
+apiVersion: idp/v1
+kind: Standards
+metadata: { version: 1.0.0 }
+required: [image-scan, health-checks]
+allowed: { javaVersion: [21, 25] }
+options:
+  monitoring: { mayDisable: true }
+rules:
+  - id: prod-has-two-copies
+    when: { environment: prod }
+    require: { minReplicas: 2 }
+```
+
+`mayDisable` is the company switch. Set it to `false`, and no team can turn monitoring off.
+
+**Who wins:** project choice, then golden path default, then engine default. Company rules are checked last and always win.
+
+### 3.5 Module
+
+```yaml
+apiVersion: idp/v1
+kind: Module
+metadata: { name: consul, version: 1.0.0 }
+appliesWhen: { options.discovery: consul }
+requires: [target-kubernetes]
+conflicts: []
+contributes:
+  maven.dependencies:
+    - org.springframework.cloud:spring-cloud-starter-consul-discovery
+  spring.properties:
+    spring.cloud.consul.host: consul.consul.svc
+```
+
+Modules must be able to share one file, such as `pom.xml`. So a module **contributes** to a named list, and the base module writes the file once. If two modules try to create the same file, the engine stops with an error.
+
+**Adding JFrog, or any new tool, means adding one module folder and one allowed option. The engine does not change.**
+
+## 4. How a golden path is matched
+
+The platform recommends and the developer decides. Matching uses rules only, so the same answers always give
+the same recommendation.
+
+1. Remove golden paths where language, architecture or target don't fit.
+2. Remove those that cannot offer a requested option.
+3. Order the rest by how many requested options are already the default.
+4. On a tie, show both. The developer decides.
+5. If nothing fits, show the closest path and exactly what is missing.
+
+```text
+$ idp recommend --language java --architecture microservices --target kubernetes --registry jfrog
+
+Best match: java-microservices-kubernetes@1.0.0
+  fits      language, architecture, target
+  change    registry: ghcr -> jfrog
+  included  image-scan, health-checks
+Not suitable: java-monolith-vm
+  architecture is monolith, you asked for microservices
+```
+
+## 5. Where the code goes
+
+```text
+IDP/
+  platform/                          NEW: data only, read from GitHub
+    schema/                          rules for each YAML file
+    golden-paths/                    one file per golden path
+    modules/<name>/module.yaml       plus templates/
+    standards/company.yaml
+    examples/                        orders, payments, billing + expected files
+    vm/                              deploy script for a VM
+  portal/
+    packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
+    plugins/golden-path-backend/     NEW: list, recommend and preview API
+    plugins/golden-path/             NEW: form fields for the portal
+    plugins/scaffolder-backend-module-idp/   NEW: actions for the form
+  deploy/argocd/
+    projects/                        NEW: one permission boundary per team
+    apps/team-projects.yaml          NEW: deploys every registered project
+```
+
+| Decision | Reason |
 |---|---|
-| New project | Backstage form -> writes `idp.yaml` -> renderer -> new repo -> registered and deployed |
-| Existing project | add `idp.yaml` (suggested from the repo) -> pull request with the generated files |
-| Standard changes | re-render affected projects -> pull request per project |
-| Team needs something special | overlay folder that the renderer never overwrites; repeated overlays become modules |
+| The engine lives inside `portal/` | The portal image is built only from `portal/`. The earlier idea, `platform/renderer`, would not be included in the image. |
+| Modules live outside `portal/` | A module change needs no new portal image, the same as the catalog today |
+| The engine also works as a command | We can build and test it before touching the portal, and CI can run it |
+| Templates use `<< name >>`, not `{{ name }}` | GitHub Actions, Helm and Argo CD already use curly brackets |
 
-**Updates without destroying work:** a generated file whose hash still matches `idp.lock` is replaced.
-A file the team edited is never overwritten; the pull request shows the difference instead.
+**A new private repository, `Adaptive-idp/idp-projects`**, holds one small file per project: its name, repository, team and approved commit. Argo CD reads this list to know what to deploy, and A5 uses it to find projects to update.
 
-## 6. Build or reuse
-| Option | Use it for | Limit |
+Why not let Argo CD scan the GitHub organization? The Argo CD documentation warns that GitHub can answer "not found" for a repository it cannot reach. Argo CD may then treat the project as deleted. A list that we control is safer, and a team cannot name another team's namespace.
+
+## 6. Keeping projects separate, deployed and within the rules
+
+### 6.1 Projects do not affect each other
+
+- Each repository has its own `idp.yaml`, `score/` files and `idp.lock`, and names an exact golden path version.
+- Each team deploys only to its own namespace.
+- Every name in the cluster starts with the project name: service `payments` in project `online-orders` becomes
+  `online-orders-payments`. Two projects of one team can then both have a `payments` service. The engine rejects
+  names longer than 63 characters, the Kubernetes limit.
+- On a VM, the project name is also the Docker Compose project name.
+
+Projects of the **same team still share the team's memory limit**. The preview shows how much memory a new
+project asks for, so the team can see whether its limit is enough.
+
+### 6.2 Rules stay in force after creation
+
+The engine applies the company rules when it creates files. Teams can edit files later, so the rules are checked
+again before every deployment.
+
+**Two kinds of generated files:**
+
+| Kind | Example | May the team edit it? |
 |---|---|---|
-| Backstage scaffolder alone | forms, creating repos | creation only; branching logic grows quickly; no updates |
-| Score (score.dev, used in the paper) | describing a container workload | does not cover our build, standards or VM deploy; to evaluate for the Kubernetes module |
-| Copier | updating generated projects | template-centred; module composition and rules are still ours |
-| Kratix / Humanitec | full platform orchestration | much heavier to run and learn |
+| Normal | Dockerfile, Kubernetes files, application code | Yes, if the result still meets the rules |
+| Protected | `.github/workflows/idp-build.yaml` with the image scan | No. Extra steps go in the team's own workflow files. |
 
-**Proposal:** build a small renderer of our own, usable without Backstage (so CI can run it and tests can
-cover it). Borrow the ideas: workload description from Score, update behaviour from Copier.
+A module marks a file as protected with `protected: true`.
 
-## 7. Relation to the paper
-Preprint [10.20944/preprints202608.0465.v1](https://doi.org/10.20944/preprints202608.0465.v1), not peer-reviewed.
+**`idp check`** tests a project:
 
-| From the paper | In this design |
+1. Protected files equal what the engine creates. This is possible because the same input always gives the same files.
+2. Required items and company rules are met, such as health checks and two copies in production.
+3. The build and the image scan passed for the commit that made the image.
+
+It always reads the standards from the platform repository, never from a copy in the project.
+
+**The approval gate:** the project's file in `Adaptive-idp/idp-projects` records the approved commit:
+
+```yaml
+name: online-orders
+repository: https://github.com/Adaptive-idp/online-orders
+team: team-orders
+target: kubernetes
+approvedCommit: 0000000000000000000000000000000000000000 # written by the gate
+```
+
+```text
+Team merges a change
+   -> the gate runs idp check on the new commit
+        passed -> writes approvedCommit -> the new version is deployed
+        failed -> nothing changes; the old version keeps running, and the reason is shown
+```
+
+Only the approved commit is deployed, on Kubernetes and on a VM. Teams cannot write to `idp-projects`, so they
+cannot skip the gate. The gate is a scheduled task in the portal backend, which already contains the engine.
+If the portal is down, running applications are not affected; only new releases wait.
+
+**Why not only a required check in GitHub?** GitHub offers branch protection for private repositories only on paid
+plans. `idp check` also runs on pull requests for fast feedback, and a company with a paid plan can make it
+required there too.
+
+Kyverno (A6) adds one more check inside the cluster, for changes that did not come through Git.
+
+### 6.3 How each target is deployed
+
+| | Kubernetes | VM |
+|---|---|---|
+| Deployed by | Argo CD | A small script on the VM, run by a timer |
+| Reads | `approvedCommit` in `idp-projects` | The same file |
+| New version | Applies the Kubernetes files | `docker compose pull`, then `up --wait` |
+| Health check fails | Kubernetes keeps the old copies running | The script starts the previous approved commit again |
+
+The VM script **pulls** changes, the same idea as Argo CD. GitHub's own runners cannot reach a VM in a private
+network, and a self-hosted runner on the VM would let a workflow run any command there. Going back restores the
+application version only, not database changes.
+
+## 7. Relation to the research paper
+
+The architecture follows the reference architecture in the preprint
+[10.20944/preprints202608.0465.v1](https://doi.org/10.20944/preprints202608.0465.v1) (adesso and universities,
+**not peer-reviewed**). It names six planes; all except the AI plane are mandatory there.
+
+| Plane in the paper | Here | State |
+|---|---|---|
+| Developer Control | Backstage, `idp.yaml`, Score files | Portal exists, the rest is planned |
+| Integration and Delivery | Engine (the paper's orchestrator), GitHub Actions, GHCR, Argo CD | Tools exist, the engine is planned |
+| Resource | Kubernetes, VM, PostgreSQL | Kubernetes exists, project databases and VM are planned |
+| Observability | Prometheus and Grafana, later Loki and Tempo | Metrics exist, logs and traces are planned |
+| Security | Image scan, approval gate, Sealed Secrets, team permissions, Kyverno | Sign-in and access rules exist, the rest is planned |
+| AI | Left out for now | Not planned |
+
+**Taken from the paper:** golden paths as versioned YAML, a declared description of needs, a rule-based engine
+with repeatable results, security and observability as part of a golden path.
+
+**Different here:** one shared platform with options instead of a platform for each project; a company may allow
+teams to turn monitoring off; free tools instead of paid cloud services.
+
+**Added here, not described in the paper:** onboarding existing projects, updates that keep a team's edits, a VM
+example, exact file formats and a test plan.
+
+## 8. Build or reuse
+
+| Option | Decision | Reason |
+|---|---|---|
+| Backstage scaffolder | Use for the form and creating repositories | Creation only; it does not update projects |
+| Score file format | Use for services | Open specification, works for Kubernetes and Docker Compose |
+| `score-k8s`, `score-compose` | Test at the start of A1 and A2 | They may replace part of our own templates |
+| Copier | Borrow the update idea | Module composition and rules would still be ours |
+| Kratix, Humanitec | Not used | Much heavier to run and learn |
+
+## 9. A1: first generated project on Kubernetes
+
+### Code
+
+| Part | Files | What it does |
+|---|---|---|
+| Schemas | `platform/schema/*.json` | Reject a wrong file with a clear message |
+| Engine | `golden-path-engine/src/` | `load`, `validate`, `resolve`, `render`, `lock`, `check` |
+| Command | `golden-path-engine/src/cli.ts` | `idp validate`, `idp render`, `idp check`, `idp approve` |
+| Golden path | `java-microservices-kubernetes.yaml` | The first one |
+| Modules | `spring-boot`, `target-kubernetes`, `registry-ghcr`, `image-scan` | See below |
+| Argo CD | `deploy/argocd/projects/`, `apps/team-projects.yaml` | Deploys registered projects |
+| CI | `.github/workflows/platform-check.yaml` | Tests the engine and all examples |
+
+The main engine functions:
+
+```ts
+resolve(project, goldenPath, standards): ResolvedProject   // options and rules applied
+selectModules(resolved, modules): Module[]                 // sorted, conflicts checked
+render(resolved, modules): GeneratedFile[]                 // no clock, no random, no network
+createLock(files, platformCommit): Lock                    // version and hash of each file
+check(files, resolved, modules): Problem[]                 // protected files and company rules
+```
+
+The same input must always give the same files. So passwords are never created inside `render`.
+
+| Module | Creates |
 |---|---|
-| declarative workload specification | `idp.yaml` |
-| rule-based, deterministic orchestrator | renderer + standards |
-| golden paths as versioned artifacts | modules and standards in Git |
-| AI suggests, never executes | later: propose `idp.yaml` from an existing repo; a person approves |
-| not covered | onboarding existing projects and safe updates (our own contribution) |
+| `spring-boot` | Maven project, one folder per service, a test, health endpoint, Dockerfile |
+| `target-kubernetes` | Deployment, Service, health checks, limits, Kustomize files |
+| `registry-ghcr` | Login, build and push steps in the workflow |
+| `image-scan` | Trivy step; the build fails on critical problems that have a fix |
 
-## 8. Milestones
-| # | Deliverable | Done when |
+The Dockerfile builds Java inside Docker, so Java and Maven are not needed on the laptop.
+
+**Image versions and the lock file:** after each build, CI writes the new image tag to Git. That tag goes in its own file, which is **not** in `idp.lock`. Otherwise every deployment would look like a manual edit.
+
+### First test: do we need our own Kubernetes module?
+Score has an official tool, `score-k8s`, that creates Kubernetes files. Try it first with one service. Use it if it can produce health checks, limits, labels and Kustomize output that fit our rules. If not, write our own templates and keep only the Score file format.
+
+### Manual steps
+1. Create the private repository `Adaptive-idp/idp-projects`.
+2. Give Argo CD read access to the organization's repositories (with a script like `create-secrets.sh`, so that no token is in Git).
+3. Give the team namespaces permission to pull private images, with the same script.
+4. Check free memory on the server, then apply the team limit change below.
+
+**Memory problem to solve first:** each team is limited to 1 GiB today. Two Spring Boot services at 512 MiB each use all of it, so an update or a database cannot start. Change `infra/terraform/terraform.tfvars`:
+
+```hcl
+"team-orders" = {
+  requests_memory = "1Gi"
+  limits_memory   = "2Gi"
+}
+```
+
+### Done when
+- One command creates the project, and running it twice gives identical files.
+- Its GitHub build passes, including the scan.
+- Argo CD deploys both services in `team-orders`, and their health checks pass.
+- Removing the image scan makes `idp check` fail, and the change is not deployed.
+- Two projects of one team can use the same service name.
+
+In A1 and A2, a platform engineer runs `idp approve`, which runs the check and records the commit. The portal does it automatically from A3.
+
+## 10. A2: options, second golden path and matching
+
+Build in this order, one at a time:
+
+| # | Add | Proof |
 |---|---|---|
-| A1 | schema, renderer, `spring-boot` + `target-kubernetes` | one command renders a project that builds and runs on our cluster |
-| A2 | `postgres`, `consul`, `monitoring`, `target-vm` | the two example projects render from two descriptors |
-| A3 | Backstage template + custom action; Argo CD picks up new repos; Kubernetes tab | *Create* ends with a running service |
-| A4 | adopt an existing repository | pull request opened on a real older project |
-| A5 | standards update pull requests | one rule change updates both examples |
-| A6 | AI assistant for `idp.yaml` | suggestion reviewed and accepted by a person |
+| 1 | Matcher and `idp recommend` | Correct path and reason for each example |
+| 2 | `monitoring` module: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
+| 3 | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
+| 4 | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
+| 5 | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |
+| 6 | `consul` module, last | Two services find each other through Consul |
 
-Testing: for each supported combination, compare rendered files with stored expected files, and check
-that they are valid (build, manifest and Terraform validation).
+### Monitoring levels
 
-Measures worth recording: time from request to running service, files written by hand, combinations
-covered, share of generated files that teams had to edit.
+| Level | Kubernetes | VM |
+|---|---|---|
+| none | Nothing | Nothing |
+| basic | Metrics collected, "service down" alert | Health check and metrics address |
+| full | Basic, plus dashboard and more alerts | Collected by central Prometheus in A6 |
 
-## 9. Removed or postponed
-FinOps and approvals plugins, Tech Radar, PagerDuty, Slack, scorecards. Kyverno comes back when standards
-must be enforced inside the cluster too.
+### Done when: the three teams work
 
-## 10. Open decisions
-1. Is Java Spring Boot with Maven the first language (proposed)? Is Gradle needed?
-2. `vm` target: there is no AWS account in this lab. Proposed: Docker Compose on a VM-like host first,
-   EC2 with Terraform when an account exists.
-3. Should generated files live in the application repo (proposed) or in a separate deployment repo?
-4. Which real older project can serve as the adoption test?
+| | Orders | Payments | Billing |
+|---|---|---|---|
+| Golden path | Java microservices | Java microservices | Java monolith on VM |
+| Registry | JFrog | GHCR | GHCR |
+| Consul | Yes | No | No |
+| Database | None | PostgreSQL | None |
+| Monitoring | None | Full | Basic |
+
+Run them one or two at a time on the server, because the cluster is limited to about 6 GB. Without a JFrog account, Orders runs with GHCR and its JFrog version is tested by comparing files.
+
+## 11. A3: use it from the portal
+
+### Code
+
+| Part | Work |
+|---|---|
+| `golden-path-backend` | `GET /golden-paths`, `POST /recommend`, `POST /preview`; the scheduled approval gate |
+| `golden-path` (frontend) | Recommendation cards, option fields, file preview |
+| `scaffolder-backend-module-idp` | `idp:render` creates files; `idp:register-project` adds the project to the list |
+| `templates/adaptive-project/template.yaml` | The new form |
+| `permissionPolicy.ts` + test | Only a member of the chosen team (or the platform team) may create a project for it |
+| `portal/app-config*.yaml` | Location of `platform/`; Kubernetes connection |
+| `deploy/k8s/portal/` | Read-only service account for the Kubernetes tab |
+
+### The form
+
+```text
+Page 1  Requirements   language, architecture, target, needs
+Page 2  Golden path    best match + reason + others     [choose]
+Page 3  Options        registry, discovery, database, monitoring
+Page 4  Project        name, owner, services
+Page 5  Preview        files to be created, rules applied
+        Create
+```
+
+The team check must happen in the backend action, not only in the form, because a form can be bypassed.
+
+### Done when
+- Filling in the form ends with a running service.
+- The service page shows its pods and its golden path.
+- A user cannot create a project for another team.
+- The gate deploys a correct change without manual work, and shows the reason when it stops one.
+
+Then add Node.js as a module and golden path, remove `templates/nodejs-service`, and update the three config files that list it: `app-config.yaml`, `app-config.compose.yaml` and `app-config.cluster.yaml`.
+
+## 12. A4: existing projects
+
+1. The form takes a repository address.
+2. The engine looks for `pom.xml`, Dockerfile, workflows and Compose or Kubernetes files.
+3. It suggests an `idp.yaml` and a golden path. The developer corrects it.
+4. It opens a pull request with **only missing files**. Existing files are never replaced; differences are listed in the pull request text.
+
+Code: `golden-path-engine/src/adopt.ts`, action `idp:adopt`, template `templates/adopt-project`.
+
+**Done when:** a pull request is open on a copy of a real older Java project, and its build passes.
+
+## 13. A5: safe updates
+
+| File state | Action |
+|---|---|
+| Same as in `idp.lock` | Replace with the new version |
+| Edited by the team | Keep it; show the difference in the pull request |
+| Protected and edited | Restore it through the pull request, and say why |
+| Deleted by the team | Don't create it again; mention it |
+| New in the golden path | Add it |
+
+Code: `golden-path-engine/src/update.ts`, action `idp:update`, template `templates/roll-out-standard`. The template gets the tag `infra`, so the **existing** permission rule already limits it to the platform team.
+
+**Done when:** changing the Java version in the standards opens a pull request on each affected project, and a deliberately edited Dockerfile is not overwritten.
+
+## 14. A6: complete observability and security
+
+| Add | Purpose | Memory use |
+|---|---|---|
+| Loki | Search logs by service | Measure before keeping it |
+| Tempo | Follow one request through services | Only if memory allows |
+| Kyverno | Reject workloads that break company rules | Start in report-only mode |
+| Monitoring for VMs | Collect metrics from VM projects | Small |
+| Alert messages | Send alerts to email or chat | Very small |
+
+**Done when:** from one alert you can open the dashboard and then the logs of the same service.
+
+**Not included:** AI, FinOps, approvals, Tech Radar and PagerDuty.
+
+## 15. Tests
+
+| Test | What it proves |
+|---|---|
+| Schema tests | Wrong input gives a clear message |
+| Matcher tests | Requirements give the expected path, including ties and no match |
+| Snapshot tests | Generated files equal the stored expected files |
+| Repeat test | Two runs give identical files |
+| Conflict tests | Bad combinations stop |
+| Build test | Generated projects really compile, and their images build |
+| Manifest check | Kubernetes accepts the files |
+| Rule tests | A removed scan, health check or limit is found, for both targets |
+| Update tests | Normal files edited by a team are never overwritten |
+| Permission tests | A team cannot create for another team |
+
+Not every possible combination is tested. We test the three example teams, plus each option by itself.
+
+## 16. What to measure
+
+Record these from A1:
+
+- Time from form to running service
+- Number of files the developer wrote by hand
+- Share of generated files that teams edited
+- Number of golden paths compared with number of different results
+
+## 17. Decisions
+
+| Decision | Choice |
+|---|---|
+| Spring Boot version | A supported 4.x version; choose the exact one when A1 starts. Free support for 3.5 is reported to have ended in June 2026, so check the official list first. |
+| Java | 21 as default, 25 allowed |
+| Build tool | Maven |
+| Where generated files live | In the project's own repository |
+| VM target | Docker Compose first, EC2 when an AWS account exists |
+| Can teams disable monitoring? | Yes; the company can change it |
+| Project for the A4 test | A copy of a real older Java project |
+
+## 18. Risks
+
+| Risk | Response |
+|---|---|
+| Not enough server memory | Check before each step; run fewer examples; skip Tempo |
+| Consul library may not support the chosen Spring Boot version | Check compatibility before writing the module |
+| Too many options | Add an option only with a module and a test |
+| The gate stops working | Running applications are not affected; an alert tells the platform team |
+| The token has wide access | Limited tokens now; a GitHub App before company use |
+| Building the portal form too early | A3 starts only after A2 works from the command line |
+
+## 19. Sources
+
+- [Score specification](https://docs.score.dev/docs/score-specification/score-spec-reference/) and [repository](https://github.com/score-spec/spec)
+- [Backstage: writing custom actions](https://backstage.io/docs/features/software-templates/writing-custom-actions)
+- [Argo CD: SCM provider generator](https://argo-cd.readthedocs.io/en/release-3.6/operator-manual/applicationset/Generators-SCM-Provider/)
+- [GitHub: protected branches and plans](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+- [GitHub: secure use of self-hosted runners](https://docs.github.com/en/actions/reference/security/secure-use)
+- [Trivy security advisory, March 2026](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)
+- [Spring Boot supported versions](https://github.com/spring-projects/spring-boot/wiki/Supported-Versions)
+- [Adaptive IDP paper (preprint, not peer-reviewed)](https://doi.org/10.20944/preprints202608.0465.v1)

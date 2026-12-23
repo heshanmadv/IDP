@@ -1,8 +1,7 @@
 # Portal UI modernization plan
 
-> Status: **in progress** on branch `ui_modernize`. Phases 1-5 are built and the
-> Phase 6 checks are done; the merge and deploy are not. The review in section 2
-> describes the UI before this work.
+> Status: **merged to `main`** on 2026-12-05 and the image was built. Still to confirm:
+> the new UI on the deployed portal. The review in section 2 describes the UI before this work.
 > Written against Backstage 1.57, new frontend system.
 > Defaults chosen: indigo accent, product name "IDP Portal".
 
@@ -142,7 +141,7 @@ A fixed layout also stops a layout saved earlier by a user from hiding the new d
 - Merge, let the image build and Argo CD deploy, check the live portal.
 - **Done when:** the deployed portal shows the new UI.
 
-**As checked** (merge and deploy still to do):
+**As checked** before the merge:
 
 - `tsc`, lint, unit tests, format check and `build:backend` pass.
 - Contrast: all text color pairs in `tokens.ts` pass 4.5:1. On screen, in both modes,

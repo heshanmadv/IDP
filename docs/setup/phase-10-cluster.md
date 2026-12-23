@@ -28,21 +28,21 @@ kind was chosen because the server is shared. Real Kubernetes API, so everything
 1. **Copy the files to the server** (private repo, so no git needed there). From Ubuntu on the laptop:
    ```bash
    cd ~/projects/IDP
-   ssh cse_g2@10.8.100.18 'mkdir -p ~/idp'
-   scp scripts/server/*.sh infra/kind/kind-config.yaml cse_g2@10.8.100.18:~/idp/
+   ssh <user>@<server> 'mkdir -p ~/idp'
+   scp scripts/server/*.sh infra/kind/kind-config.yaml <user>@<server>:~/idp/
    ```
-2. **Pre-flight (on server):** `ssh cse_g2@10.8.100.18`, then `bash ~/idp/preflight.sh`. Paste the output to me.
+2. **Pre-flight (on server):** `ssh <user>@<server>`, then `bash ~/idp/preflight.sh`. Paste the output to me.
 3. **Install tools (on server):** `bash ~/idp/install-tools.sh && source ~/.bashrc`
 4. **Create the cluster (on server):** `bash ~/idp/kind-up.sh` (first run pulls ~1 GB of images, 2-5 minutes).
 5. **Check (on server):** `kubectl get nodes` -> `idp-control-plane   Ready`; `kubectl get pods -A` -> all Running.
 6. **Reach it from the laptop** (needed from Phase 12, optional now). Keep this running in its own terminal:
    ```bash
-   ssh -N -L 16443:127.0.0.1:16443 cse_g2@10.8.100.18
+   ssh -N -L 16443:127.0.0.1:16443 <user>@<server>
    ```
    then copy the kubeconfig:
    ```bash
    mkdir -p ~/.kube
-   ssh cse_g2@10.8.100.18 '~/idp/bin/kind get kubeconfig --name idp' > ~/.kube/idp-server.yaml
+   ssh <user>@<server> '~/idp/bin/kind get kubeconfig --name idp' > ~/.kube/idp-server.yaml
    KUBECONFIG=~/.kube/idp-server.yaml kubectl get nodes
    ```
    The kubeconfig points to `127.0.0.1:16443`, which the tunnel forwards. The certificate is valid for `127.0.0.1`, so no TLS tweaks are needed.

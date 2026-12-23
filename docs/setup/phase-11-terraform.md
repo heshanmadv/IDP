@@ -27,7 +27,7 @@ remote backend (S3, GCS, Terraform Cloud) with locking.
 ## Steps
 1. **Laptop (Ubuntu):** copy the folder to the server.
    ```bash
-   scp -r ~/projects/IDP/infra/terraform cse_g2@10.8.100.18:~/idp/
+   scp -r ~/projects/IDP/infra/terraform <user>@<server>:~/idp/
    ```
 2. **Server:** check the cluster is healthy first (all pods `Running`).
    ```bash
@@ -53,14 +53,14 @@ remote backend (S3, GCS, Terraform Cloud) with locking.
    ```
 7. **Open the Argo CD UI** from the laptop. This one command opens the SSH tunnel and the port-forward together:
    ```bash
-   ssh -L 18080:127.0.0.1:18080 cse_g2@10.8.100.18 '~/idp/bin/kubectl -n argocd port-forward svc/argocd-server 18080:443 --address 127.0.0.1'
+   ssh -L 18080:127.0.0.1:18080 <user>@<server> '~/idp/bin/kubectl -n argocd port-forward svc/argocd-server 18080:443 --address 127.0.0.1'
    ```
    Browse to https://localhost:18080 (accept the self-signed certificate warning). User `admin`; get the
    password on the server with the command in `terraform output argocd_admin_password_command`.
    Do not paste the password into chats or commit it.
 8. **Laptop:** bring the lock file back so provider versions are pinned in git.
    ```bash
-   scp cse_g2@10.8.100.18:~/idp/terraform/.terraform.lock.hcl ~/projects/IDP/infra/terraform/
+   scp <user>@<server>:~/idp/terraform/.terraform.lock.hcl ~/projects/IDP/infra/terraform/
    ```
 
 ## Not in this phase
