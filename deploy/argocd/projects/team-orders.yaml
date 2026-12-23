@@ -1,0 +1,23 @@
+# What team-orders may deploy. Its projects can reach only its own namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: team-orders
+  namespace: argocd
+spec:
+  sourceRepos: ['https://github.com/Adaptive-idp/*']
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: team-orders
+  clusterResourceWhitelist: [] # nothing outside the namespace
+  # No Secret: passwords do not belong in Git (Sealed Secrets come in A2).
+  namespaceResourceWhitelist:
+    - { group: '', kind: ConfigMap }
+    - { group: '', kind: PersistentVolumeClaim }
+    - { group: '', kind: Service }
+    - { group: apps, kind: Deployment }
+    - { group: apps, kind: StatefulSet }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: batch, kind: CronJob }
+    - { group: batch, kind: Job }
+    - { group: policy, kind: PodDisruptionBudget }

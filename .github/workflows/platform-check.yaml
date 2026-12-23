@@ -1,0 +1,71 @@
+name: Platform check
+
+# Tests the golden path engine, then builds the example project that it creates.
+# Actions are pinned to full commit ids: a version tag can be moved to other code.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'platform/**'
+      - 'portal/packages/golden-path-engine/**'
+      - '.github/workflows/platform-check.yaml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0 # the engine reads the last commit of the platform folder
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test the engine
+        working-directory: portal
+        run: |
+          corepack enable
+          yarn install --immutable
+          CI=true yarn workspace @internal/golden-path-engine test
+      - name: Create a project and check it
+        run: |
+          cp -r platform/examples/online-orders/input /tmp/online-orders
+          ./scripts/idp.sh render /tmp/online-orders
+          ./scripts/idp.sh check /tmp/online-orders
+          kubectl kustomize /tmp/online-orders/deploy/k8s/env/dev > /dev/null
+
+  example:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [orders, payments]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Test and build the example service
+        working-directory: platform/examples/online-orders/expected
+        run: docker build -t example -f services/${{ matrix.service }}/Dockerfile .
+      - name: Start it as in the cluster
+        run: |
+          docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL --memory 512m --cpus 0.5 example
+          for i in $(seq 36); do
+            docker exec app wget -qO- "http://127.0.0.1:$PORT/actuator/health/readiness" && exit 0
+            sleep 5
+          done
+          docker logs app
+          exit 1
+        env:
+          PORT: ${{ matrix.service == 'orders' && '8080' || '8081' }}
+      - name: Scan the image
+        # v0.35.0, with Trivy v0.69.3
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        with:
+          image-ref: example
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

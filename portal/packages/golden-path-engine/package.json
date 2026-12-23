@@ -1,0 +1,37 @@
+{
+  "name": "@internal/golden-path-engine",
+  "version": "0.1.0",
+  "description": "Creates and checks project files from golden paths",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "bin": {
+    "idp": "bin/idp.js"
+  },
+  "private": true,
+  "publishConfig": {
+    "access": "restricted",
+    "main": "dist/index.cjs.js",
+    "types": "dist/index.d.ts"
+  },
+  "backstage": {
+    "role": "node-library"
+  },
+  "scripts": {
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "nunjucks": "^3.2.4",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@backstage/cli": "^0.36.8",
+    "@types/nunjucks": "^3.2.6"
+  },
+  "files": [
+    "dist"
+  ]
+}

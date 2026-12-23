@@ -1,0 +1,12 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: github-actions
+  version: 1.0.0
+  description: Tests, builds and publishes the image of each service, then records its version.
+slots:
+  ci.scan: list # steps that must pass before publishing
+  ci.publish: list # steps that push the image
+files:
+  # Protected: it contains the checks that every image must pass.
+  - { template: idp-build.yaml, path: .github/workflows/idp-build.yaml, mode: protected }

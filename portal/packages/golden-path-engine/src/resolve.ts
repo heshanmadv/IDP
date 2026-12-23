@@ -1,0 +1,294 @@
+import { IdpError, throwIfAny } from './errors';
+import { selectModules } from './modules';
+import { parseChecked } from './schema';
+import {
+  FileMap,
+  Platform,
+  Project,
+  ResolvedProject,
+  ResolvedService,
+  ScoreWorkload,
+} from './types';
+import { renderString } from './template';
+import { NOT_BUILT, readVersions } from './versions';
+
+/** Longest name that Kubernetes accepts for a Service. */
+const MAX_NAME = 63;
+
+const JAVA_WORDS = new Set(
+  (
+    'abstract assert boolean break byte case catch char class const continue default do double ' +
+    'else enum extends false final finally float for goto if implements import instanceof int ' +
+    'interface long native new null package private protected public return short static strictfp ' +
+    'super switch synchronized this throw throws transient true try void volatile while'
+  ).split(' '),
+);
+
+/** Reads idp.yaml and score/*.yaml, then applies defaults and company standards. */
+export function resolveProject(
+  files: FileMap,
+  platform: Platform,
+): ResolvedProject {
+  const project = parseChecked<Project>(
+    files,
+    'idp.yaml',
+    platform.projectSchema,
+  );
+  const { standards } = platform;
+  const problems: string[] = [];
+
+  // ---- golden path
+  const [pathName, version] = project.goldenPath.split('@');
+  const goldenPath = platform.goldenPaths.get(pathName);
+  if (!goldenPath) {
+    throw new IdpError([
+      `idp.yaml: unknown golden path "${pathName}". Available: ${[
+        ...platform.goldenPaths.keys(),
+      ].join(', ')}`,
+    ]);
+  }
+  if (goldenPath.metadata.version !== version) {
+    problems.push(
+      `idp.yaml: golden path ${pathName} is now version ${goldenPath.metadata.version}, not ${version}. Update the project first.`,
+    );
+  }
+  for (const [key, wanted] of Object.entries(project.requirements)) {
+    const offered = goldenPath.fits[key as keyof typeof goldenPath.fits];
+    if (offered !== wanted) {
+      problems.push(
+        `idp.yaml: ${pathName} is for ${key} "${offered}", you asked for "${wanted}"`,
+      );
+    }
+  }
+
+  // ---- options: project choice, then golden path default
+  const options: Record<string, string> = {};
+  for (const [name, { default: value, allowed }] of Object.entries(
+    goldenPath.options,
+  )) {
+    options[name] = project.options?.[name] ?? value;
+    if (!allowed.includes(options[name])) {
+      problems.push(
+        `idp.yaml: options.${name} "${
+          options[name]
+        }" is not offered by ${pathName}. Choose: ${allowed.join(', ')}`,
+      );
+    }
+  }
+  for (const name of Object.keys(project.options ?? {})) {
+    if (!goldenPath.options[name]) {
+      problems.push(`idp.yaml: ${pathName} has no option "${name}"`);
+    }
+  }
+
+  // ---- settings: project choice, then company default
+  const settings: Record<string, string | number> = {};
+  for (const [name, { default: value, allowed }] of Object.entries(
+    standards.settings,
+  )) {
+    settings[name] = project.settings?.[name] ?? value;
+    if (allowed && !allowed.includes(settings[name])) {
+      problems.push(
+        `idp.yaml: settings.${name} "${
+          settings[name]
+        }" is not allowed by the company standards. Choose: ${allowed.join(
+          ', ',
+        )}`,
+      );
+    }
+  }
+  for (const name of Object.keys(project.settings ?? {})) {
+    if (!standards.settings[name]) {
+      problems.push(`idp.yaml: unknown setting "${name}"`);
+    }
+  }
+  if (
+    !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$/.test(`${settings.javaBasePackage}`)
+  ) {
+    problems.push(
+      `idp.yaml: settings.javaBasePackage "${settings.javaBasePackage}" is not a Java package name`,
+    );
+  }
+  throwIfAny(problems);
+
+  // ---- modules, and the values that they set
+  const modules = selectModules(goldenPath, options, platform);
+  const base = {
+    project: { ...project.metadata, description: describe(project) },
+    requirements: project.requirements,
+    goldenPath: goldenPath.metadata,
+    options,
+    settings,
+    github: standards.github,
+  };
+  const values: Record<string, string> = {};
+  for (const m of modules) {
+    for (const [key, text] of Object.entries(m.values ?? {})) {
+      if (values[key] !== undefined) {
+        problems.push(`two selected modules set "${key}"`);
+      }
+      values[key] = renderString(text, base);
+    }
+  }
+
+  // ---- services
+  const services: ResolvedService[] = [];
+  for (const name of project.services) {
+    try {
+      services.push(resolveService(name, files, platform, base, values));
+    } catch (error) {
+      if (!(error instanceof IdpError)) throw error;
+      problems.push(...error.problems);
+    }
+  }
+  for (const path of files.keys()) {
+    const name = /^score\/([^/]+)\.ya?ml$/.exec(path)?.[1];
+    if (name && !project.services.includes(name)) {
+      problems.push(`${path}: "${name}" is not in the services of idp.yaml`);
+    }
+  }
+  throwIfAny(problems);
+
+  const environments = project.environments.map(name => ({
+    name,
+    replicas: Math.max(
+      1,
+      ...standards.rules
+        .filter(rule => rule.when.environment === name)
+        .map(rule => rule.require.minReplicas),
+    ),
+  }));
+
+  const context = { ...base, services, environments, values };
+  return { ...context, modules, slots: fillSlots(modules, context) };
+}
+
+function describe(project: Project) {
+  return project.metadata.description ?? `The ${project.metadata.name} project`;
+}
+
+function resolveService(
+  name: string,
+  files: FileMap,
+  platform: Platform,
+  base: {
+    project: { name: string };
+    settings: Record<string, string | number>;
+  },
+  values: Record<string, string>,
+): ResolvedService {
+  const path = `score/${name}.yaml`;
+  const score = parseChecked<ScoreWorkload>(files, path, platform.scoreSchema);
+  const problems: string[] = [];
+
+  if (score.metadata.name !== name) {
+    problems.push(`${path}: metadata.name must be "${name}"`);
+  }
+  const fullName = `${base.project.name}-${name}`;
+  if (fullName.length > MAX_NAME) {
+    problems.push(
+      `${path}: "${fullName}" is ${fullName.length} characters, Kubernetes allows ${MAX_NAME}`,
+    );
+  }
+  const packages = [base.project.name, name].map(n => n.replace(/-/g, ''));
+  for (const word of packages.filter(p => JAVA_WORDS.has(p))) {
+    problems.push(`${path}: "${word}" is a reserved word in Java`);
+  }
+
+  // Parts of Score that we do not support yet are refused, never ignored.
+  const ports = Object.values(score.service?.ports ?? {});
+  if (ports.length !== 1) problems.push(`${path}: exactly one port is needed`);
+  const containers = Object.values(score.containers);
+  if (containers.length !== 1) {
+    problems.push(`${path}: exactly one container is supported`);
+  }
+  if (Object.keys(score.resources ?? {}).length) {
+    problems.push(`${path}: "resources" (databases, ...) is not supported yet`);
+  }
+  const container = containers[0];
+  for (const key of Object.keys(container)) {
+    if (!['image', 'variables', 'resources'].includes(key)) {
+      problems.push(`${path}: "${key}" of a container is not supported yet`);
+    }
+  }
+  if (container.image !== '.') {
+    problems.push(`${path}: image must be "." because the platform builds it`);
+  }
+  for (const [key, value] of Object.entries(container.variables ?? {})) {
+    // eslint-disable-next-line no-template-curly-in-string
+    if (value.includes('${')) {
+      problems.push(
+        `${path}: placeholders in variable ${key} are not supported yet`,
+      );
+    }
+  }
+  throwIfAny(problems);
+
+  const [port] = ports;
+  const image = `${values['image.prefix']}/${fullName}`;
+  return {
+    name,
+    fullName,
+    javaPackage: [base.settings.javaBasePackage, ...packages].join('.'),
+    port: port.port,
+    targetPort: port.targetPort ?? port.port,
+    image,
+    version: readVersions(files)?.get(image) ?? NOT_BUILT,
+    variables: Object.entries(container.variables ?? {}).map(([n, value]) => ({
+      name: n,
+      value,
+    })),
+    resources: {
+      requests: {
+        cpu: '50m',
+        memory: '256Mi',
+        ...container.resources?.requests,
+      },
+      limits: { cpu: '500m', memory: '512Mi', ...container.resources?.limits },
+    },
+  };
+}
+
+/** Collects what every selected module adds to the lists of other modules. */
+function fillSlots(
+  modules: ResolvedProject['modules'],
+  context: object,
+): ResolvedProject['slots'] {
+  const slots: ResolvedProject['slots'] = {};
+  const problems: string[] = [];
+  for (const m of modules) {
+    for (const [name, type] of Object.entries(m.slots ?? {})) {
+      slots[name] = type === 'list' ? [] : {};
+    }
+  }
+  for (const m of modules) {
+    for (const [name, value] of Object.entries(m.contributes ?? {})) {
+      const slot = slots[name];
+      if (!slot) continue; // the module that reads this list is not selected
+      const rendered = renderDeep(value, context);
+      if (Array.isArray(slot) && Array.isArray(rendered)) {
+        slot.push(...rendered);
+      } else if (!Array.isArray(slot) && !Array.isArray(rendered)) {
+        for (const [key, v] of Object.entries(rendered as object)) {
+          if (key in slot) problems.push(`two modules set ${name} "${key}"`);
+          slot[key] = v;
+        }
+      } else {
+        problems.push(`module ${m.metadata.name}: ${name} has the wrong type`);
+      }
+    }
+  }
+  throwIfAny(problems);
+  return slots;
+}
+
+function renderDeep(value: unknown, context: object): unknown {
+  if (typeof value === 'string') return renderString(value, context);
+  if (Array.isArray(value)) return value.map(v => renderDeep(v, context));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, renderDeep(v, context)]),
+    );
+  }
+  return value;
+}

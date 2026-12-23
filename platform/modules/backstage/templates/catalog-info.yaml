@@ -1,0 +1,23 @@
+<% for s in services %>
+<% if not loop.first %>
+---
+<% endif %>
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: << s.fullName >>
+  description: << project.description | dump >>
+  annotations:
+    github.com/project-slug: << github.organization >>/<< project.name >>
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-id: << s.fullName >>
+    idp.io/golden-path: << goldenPath.name >>@<< goldenPath.version >>
+  tags: [<< requirements.language >>, << requirements.architecture >>]
+spec:
+  type: service
+  lifecycle: experimental
+  owner: << project.owner >>
+<% if project.system %>
+  system: << project.system >>
+<% endif %>
+<% endfor %>

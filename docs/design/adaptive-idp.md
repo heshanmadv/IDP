@@ -217,7 +217,7 @@ again before every deployment.
 | Normal | Dockerfile, Kubernetes files, application code | Yes, if the result still meets the rules |
 | Protected | `.github/workflows/idp-build.yaml` with the image scan | No. Extra steps go in the team's own workflow files. |
 
-A module marks a file as protected with `protected: true`.
+A module marks a file as protected with `mode: protected`. The [guide](../setup/phase-14-golden-paths.md) lists all modes.
 
 **`idp check`** tests a project:
 
@@ -234,6 +234,7 @@ name: online-orders
 repository: https://github.com/Adaptive-idp/online-orders
 team: team-orders
 target: kubernetes
+environment: dev
 approvedCommit: 0000000000000000000000000000000000000000 # written by the gate
 ```
 
@@ -297,7 +298,8 @@ example, exact file formats and a test plan.
 |---|---|---|
 | Backstage scaffolder | Use for the form and creating repositories | Creation only; it does not update projects |
 | Score file format | Use for services | Open specification, works for Kubernetes and Docker Compose |
-| `score-k8s`, `score-compose` | Test at the start of A1 and A2 | They may replace part of our own templates |
+| `score-k8s` | Tested in A1, not used | Two runs give different files (see section 9) |
+| `score-compose` | Test at the start of A2 | It may replace part of our own templates |
 | Copier | Borrow the update idea | Module composition and rules would still be ours |
 | Kratix, Humanitec | Not used | Much heavier to run and learn |
 
@@ -341,6 +343,10 @@ The Dockerfile builds Java inside Docker, so Java and Maven are not needed on th
 ### First test: do we need our own Kubernetes module?
 Score has an official tool, `score-k8s`, that creates Kubernetes files. Try it first with one service. Use it if it can produce health checks, limits, labels and Kustomize output that fit our rules. If not, write our own templates and keep only the Score file format.
 
+**Result (version 0.25.0): we use our own templates.** `score-k8s` puts a random id in the labels of every new
+project folder, so two runs differ, and it adds no health checks or security settings by itself. We keep the Score
+file format.
+
 ### Manual steps
 1. Create the private repository `Adaptive-idp/idp-projects`.
 2. Give Argo CD read access to the organization's repositories (with a script like `create-secrets.sh`, so that no token is in Git).
@@ -353,6 +359,7 @@ Score has an official tool, `score-k8s`, that creates Kubernetes files. Try it f
 "team-orders" = {
   requests_memory = "1Gi"
   limits_memory   = "2Gi"
+  limits_cpu      = "2"
 }
 ```
 
@@ -502,7 +509,7 @@ Record these from A1:
 
 | Decision | Choice |
 |---|---|
-| Spring Boot version | A supported 4.x version; choose the exact one when A1 starts. Free support for 3.5 is reported to have ended in June 2026, so check the official list first. |
+| Spring Boot version | 4.2.1, the default of start.spring.io when A1 started |
 | Java | 21 as default, 25 allowed |
 | Build tool | Maven |
 | Where generated files live | In the project's own repository |

@@ -1,0 +1,55 @@
+# Deploys the projects of all teams. The list of projects is in the private
+# repository Adaptive-idp/idp-projects; "idp approve" writes it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: team-permissions
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/heshanmadv/IDP.git
+    targetRevision: main
+    path: deploy/argocd/projects
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: team-projects
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ['missingkey=error']
+  generators:
+    - git:
+        repoURL: https://github.com/Adaptive-idp/idp-projects.git
+        revision: main
+        files:
+          - path: projects/*.yaml
+      selector:
+        matchLabels:
+          target: kubernetes
+  template:
+    metadata:
+      name: 'project-{{ .name }}'
+    spec:
+      project: '{{ .team }}'
+      source:
+        repoURL: '{{ .repository }}.git'
+        # Only the approved commit, never a branch.
+        targetRevision: '{{ .approvedCommit }}'
+        path: 'deploy/k8s/env/{{ .environment }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .team }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

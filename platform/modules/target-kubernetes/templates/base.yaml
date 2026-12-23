@@ -1,0 +1,11 @@
+# Generated and protected by the IDP. Put your own Kubernetes files in ../extra.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+<% for s in services %>
+  - << s.name >>.yaml
+<% endfor %>
+<% for r in slots['kubernetes.resources'] %>
+  - << r >>
+<% endfor %>
+  - ../extra

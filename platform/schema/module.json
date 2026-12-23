@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A module: one ability that golden paths can use",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata"],
+  "properties": {
+    "apiVersion": { "const": "idp/v1" },
+    "kind": { "const": "Module" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "description"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" }, "description": { "type": "string" } }
+    },
+    "appliesWhen": {
+      "description": "Option values that switch this module on.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+    },
+    "requires": { "type": "array", "items": { "type": "string" } },
+    "conflicts": { "type": "array", "items": { "type": "string" } },
+    "provides": { "description": "Items that company standards can require.", "type": "array", "items": { "type": "string" } },
+    "slots": {
+      "description": "Lists that this module's templates read and other modules add to.",
+      "type": "object",
+      "additionalProperties": { "enum": ["list", "map"] }
+    },
+    "contributes": { "type": "object", "additionalProperties": { "type": ["array", "object"] } },
+    "values": { "description": "Single values. Only one selected module may set each.", "type": "object", "additionalProperties": { "type": "string" } },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["template", "path"],
+        "properties": {
+          "template": { "type": "string" },
+          "path": { "type": "string" },
+          "forEach": { "enum": ["service", "environment"] },
+          "mode": {
+            "description": "normal: updated until a team edits it. protected: teams must not edit it. once: created once, then owned by the team. recorded: written by the build.",
+            "enum": ["normal", "protected", "once", "recorded"]
+          }
+        }
+      }
+    }
+  }
+}

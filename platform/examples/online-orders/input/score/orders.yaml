@@ -1,0 +1,13 @@
+apiVersion: score.dev/v1b1
+metadata: { name: orders }
+service:
+  ports:
+    http: { port: 8080, targetPort: 8080 }
+containers:
+  app:
+    image: .
+    resources:
+      requests: { cpu: 50m, memory: 256Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    variables:
+      PAYMENTS_URL: http://online-orders-payments:8081

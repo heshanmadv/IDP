@@ -1,0 +1,23 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: registry-ghcr
+  version: 1.0.0
+  description: Stores images in the GitHub Container Registry.
+appliesWhen: { registry: [ghcr] }
+requires: [github-actions]
+values:
+  image.prefix: 'ghcr.io/<< github.organization | lower >>'
+contributes:
+  ci.publish:
+    - name: Sign in to the registry
+      if: github.event_name == 'push'
+      env:
+        TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+    - name: Publish the image
+      if: github.event_name == 'push'
+      run: docker push "$IMAGE"
+  # Created in each team namespace by scripts/server/create-project-secrets.sh
+  kubernetes.imagePullSecrets:
+    - name: idp-registry

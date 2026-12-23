@@ -1,0 +1,11 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: backstage
+  version: 1.0.0
+  description: Catalog entries and documentation, so the project appears in the portal.
+files:
+  - { template: catalog-info.yaml, path: catalog-info.yaml }
+  - { template: mkdocs.yml, path: mkdocs.yml, mode: once }
+  - { template: index.md, path: docs/index.md, mode: once }
+  - { template: README.md, path: README.md, mode: once }

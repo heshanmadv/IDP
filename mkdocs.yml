@@ -19,5 +19,6 @@ nav:
       - Phase 11 - Terraform: setup/phase-11-terraform.md
       - Phase 12 - GitOps: setup/phase-12-gitops.md
       - Phase 13 - Monitoring: setup/phase-13-monitoring.md
+      - Phase 14 - Golden paths: setup/phase-14-golden-paths.md
 plugins:
   - techdocs-core

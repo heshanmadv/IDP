@@ -1,0 +1,385 @@
+import path from 'path';
+import {
+  approve,
+  checkProject,
+  createLock,
+  FileMap,
+  IdpError,
+  loadPlatform,
+  LOCK_FILE,
+  planChanges,
+  planRemovals,
+  ProjectSource,
+  readFolder,
+  render,
+  resolveProject,
+  writeLock,
+} from '.';
+
+const root = path.resolve(__dirname, '../../../../platform');
+const platformFiles = readFolder(root);
+const platform = loadPlatform(platformFiles, 'test');
+const input = readFolder(path.join(root, 'examples/online-orders/input'));
+
+const BUILT = 'a'.repeat(40);
+const HEAD = 'b'.repeat(40);
+const VERSIONS = 'deploy/k8s/images/kustomization.yaml';
+const WORKFLOW = '.github/workflows/idp-build.yaml';
+const ORDERS = 'deploy/k8s/base/orders.yaml';
+
+/** A copy with some text replaced. Fails when the text is not there. */
+function edit(files: FileMap, name: string, from: string, to: string): FileMap {
+  const text = files.get(name) ?? '';
+  expect(text).toContain(from);
+  return new Map(files).set(name, text.split(from).join(to));
+}
+
+/** What "idp render" leaves on disk. */
+function create(files: FileMap, using = platform): FileMap {
+  const resolved = resolveProject(files, using);
+  const generated = render(resolved, using);
+  const result: FileMap = new Map(files);
+  for (const { file, action } of planChanges(files, generated)) {
+    if (['create', 'update', 'restore'].includes(action)) {
+      result.set(file.path, file.content);
+    }
+  }
+  for (const { path: name, edited } of planRemovals(files, generated)) {
+    if (!edited) result.delete(name);
+  }
+  return result.set(
+    LOCK_FILE,
+    writeLock(createLock(resolved, generated, using)),
+  );
+}
+
+function actions(files: FileMap, using = platform) {
+  const generated = render(resolveProject(files, using), using);
+  return Object.fromEntries(
+    planChanges(files, generated).map(p => [p.file.path, p.action]),
+  );
+}
+
+function problems(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof IdpError) return error.problems.join('\n');
+    throw error;
+  }
+  return '';
+}
+
+const project = create(input);
+
+describe('render', () => {
+  it('creates exactly the expected example files', () => {
+    const expected = readFolder(
+      path.join(root, 'examples/online-orders/expected'),
+    );
+    const result = new Map([...project].filter(([name]) => !input.has(name)));
+    result.delete(LOCK_FILE); // contains the platform commit
+    expect(Object.fromEntries(result)).toEqual(Object.fromEntries(expected));
+  });
+
+  it('gives identical files for the same input', () => {
+    expect(create(input)).toEqual(project);
+    expect(create(project)).toEqual(project);
+  });
+
+  it('starts every name in the cluster with the project name', () => {
+    expect(project.get(ORDERS)).toContain('name: online-orders-orders');
+  });
+
+  it('runs two copies in production', () => {
+    const files = create(
+      edit(input, 'idp.yaml', 'environments: [dev]', 'environments: [prod]'),
+    );
+    expect(files.get('deploy/k8s/env/prod/kustomization.yaml')).toContain(
+      'name: online-orders-orders, count: 2',
+    );
+  });
+});
+
+describe('wrong input is refused with a clear message', () => {
+  it.each([
+    ['idp.yaml', 'name: online-orders', 'name: Online_Orders', 'metadata.name'],
+    ['idp.yaml', 'target: kubernetes', 'target: vm', 'you asked for "vm"'],
+    ['idp.yaml', 'registry: ghcr', 'registry: jfrog', 'not offered'],
+    ['idp.yaml', 'registry: ghcr', 'database: mysql', 'no option "database"'],
+    ['idp.yaml', '@1.0.0', '@0.9.0', 'now version 1.0.0'],
+    ['idp.yaml', 'java-micro', 'go-micro', 'unknown golden path'],
+    ['idp.yaml', '[orders, payments]', '[orders]', 'not in the services'],
+    ['idp.yaml', 'payments]', 'payments, new]', 'new.yaml: file is missing'],
+    [
+      'idp.yaml',
+      'services:',
+      'settings: { javaVersion: 8 }\nservices:',
+      'not allowed by the company standards',
+    ],
+    ['score/orders.yaml', 'image: .', 'image: nginx', 'image must be "."'],
+    ['score/orders.yaml', 'cpu: 50m', 'cpu: lots', 'cpu'],
+    [
+      'score/orders.yaml',
+      'containers:',
+      'resources: { db: { type: postgres } }\ncontainers:',
+      'not supported yet',
+    ],
+  ])('%s: %s -> %s', (file, from, to, message) => {
+    const changed = edit(input, file, from, to);
+    expect(problems(() => resolveProject(changed, platform))).toContain(
+      message,
+    );
+  });
+
+  it('refuses names that are too long for Kubernetes', () => {
+    const long = `a${'b'.repeat(39)}`;
+    const files = edit(
+      edit(input, 'idp.yaml', 'name: online-orders', `name: ${long}`),
+      'idp.yaml',
+      'payments]',
+      `payments, ${long}]`,
+    );
+    files.set(
+      `score/${long}.yaml`,
+      input
+        .get('score/payments.yaml')!
+        .replace('name: payments', `name: ${long}`),
+    );
+    expect(problems(() => resolveProject(files, platform))).toContain(
+      'Kubernetes allows 63',
+    );
+  });
+});
+
+describe('updates', () => {
+  const newer = loadPlatform(
+    edit(platformFiles, 'modules/spring-boot/templates/Dockerfile', '70', '75'),
+    'newer',
+  );
+  const dockerfile = 'services/orders/Dockerfile';
+
+  it('updates a file that nobody edited', () => {
+    expect(actions(project, newer)[dockerfile]).toBe('update');
+  });
+
+  it('keeps files that the team edited or deleted', () => {
+    const edited = edit(project, dockerfile, 'EXPOSE', '# ours\nEXPOSE');
+    expect(actions(edited, newer)[dockerfile]).toBe('keep-edited');
+    // still kept after an update was recorded
+    expect(actions(create(edited, newer), newer)[dockerfile]).toBe(
+      'keep-edited',
+    );
+    const deleted = new Map(project);
+    deleted.delete(dockerfile);
+    expect(actions(deleted, newer)[dockerfile]).toBe('keep-deleted');
+  });
+
+  it('restores a protected file', () => {
+    const edited = edit(
+      project,
+      WORKFLOW,
+      'severity: CRITICAL',
+      'severity: LOW',
+    );
+    expect(create(edited).get(WORKFLOW)).toBe(project.get(WORKFLOW));
+  });
+
+  it('does not see Windows line endings as an edit', () => {
+    const windows = new Map(
+      [...project].map(([k, v]) => [k, v.replace(/\n/g, '\r\n')]),
+    );
+    expect(new Set(Object.values(actions(windows, newer)))).toEqual(
+      new Set(['update', 'unchanged']),
+    );
+  });
+
+  it('adds a service and keeps the recorded image versions', () => {
+    const files = edit(project, VERSIONS, 'not-built-yet', BUILT);
+    files.set(
+      'idp.yaml',
+      input.get('idp.yaml')!.replace('payments]', 'payments, stock]'),
+    );
+    files.set(
+      'score/stock.yaml',
+      input
+        .get('score/payments.yaml')!
+        .replace('name: payments', 'name: stock'),
+    );
+    const result = create(files);
+    expect(
+      [...result.keys()].filter(k => k.startsWith('services/stock/')),
+    ).toHaveLength(7);
+    expect(result.get(VERSIONS)!.split(BUILT)).toHaveLength(3);
+    expect(result.get(VERSIONS)).toContain('not-built-yet');
+    expect(checkProject(result, platform)).toEqual([]);
+  });
+
+  it('removes the unedited files of a removed service, but not its code', () => {
+    const files = edit(project, 'idp.yaml', '[orders, payments]', '[orders]');
+    files.delete('score/payments.yaml');
+    const result = create(files);
+    expect(result.has('deploy/k8s/base/payments.yaml')).toBe(false);
+    expect(
+      [...result.keys()].some(k => /payments\/.*Controller.java$/.test(k)),
+    ).toBe(true);
+    expect(checkProject(result, platform)).toEqual([]);
+  });
+});
+
+describe('check', () => {
+  const EXTRA = 'deploy/k8s/extra/kustomization.yaml';
+
+  it('accepts a new project and allowed edits', () => {
+    expect(checkProject(project, platform)).toEqual([]);
+    const tuned = edit(project, ORDERS, 'memory: 512Mi', 'memory: 768Mi');
+    expect(checkProject(tuned, platform)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a removed image scan',
+      WORKFLOW,
+      'uses: aquasecurity/trivy-action@',
+      'uses: other/action@',
+      'protected file was changed',
+    ],
+    ['a removed health check', ORDERS, 'readinessProbe', 'x', 'readinessProbe'],
+    [
+      'another image',
+      ORDERS,
+      'image: ghcr.io/',
+      'image: evil.io/',
+      'not scanned',
+    ],
+    [
+      'access to the server',
+      ORDERS,
+      'automountServiceAccountToken: false',
+      'hostNetwork: true',
+      'must not use the network',
+    ],
+    ['a changed image name', VERSIONS, 'newTag', 'newName', 'not valid'],
+    ['a moving tag', VERSIONS, 'not-built-yet', 'latest', 'not valid'],
+    ['a patch', EXTRA, 'resources: []', 'patches: []', 'only a list'],
+    [
+      'files from elsewhere',
+      EXTRA,
+      'resources: []',
+      'resources: [https://example.com/x.yaml]',
+      'not a file in this folder',
+    ],
+  ])('refuses %s', (_, file, from, to, message) => {
+    const changed = edit(project, file, from, to);
+    expect(checkProject(changed, platform).join('\n')).toContain(message);
+  });
+
+  it('checks the files that a team adds', () => {
+    const files = edit(
+      project,
+      EXTRA,
+      'resources: []',
+      'resources: [job.yaml]',
+    );
+    files.set(
+      'deploy/k8s/extra/job.yaml',
+      'kind: CronJob\nmetadata: { name: x }\nspec: { jobTemplate: { spec: { template: { spec: { containers: [{ name: c, image: busybox }] } } } } }\n',
+    );
+    const found = checkProject(files, platform).join('\n');
+    expect(found).toContain('uses image "busybox"');
+    expect(found).toContain('needs a memory limit');
+  });
+});
+
+describe('approve', () => {
+  const built = edit(project, VERSIONS, 'not-built-yet', BUILT);
+  const source = (changes: Partial<ProjectSource> = {}): ProjectSource => ({
+    filesAt: async commit => (commit === HEAD ? built : project),
+    isAncestor: async () => true,
+    buildPassed: async () => true,
+    ...changes,
+  });
+  const reasons = async (
+    changes: Partial<ProjectSource>,
+    options: Partial<Parameters<typeof approve>[0]> = {},
+  ) =>
+    approve({
+      commit: HEAD,
+      platform,
+      source: source(changes),
+      ...options,
+    }).then(
+      () => '',
+      (error: IdpError) => error.problems.join('\n'),
+    );
+
+  it('records the commit when everything passed', async () => {
+    expect(await approve({ commit: HEAD, platform, source: source() })).toEqual(
+      {
+        name: 'online-orders',
+        repository: 'https://github.com/Adaptive-idp/online-orders',
+        team: 'team-orders',
+        target: 'kubernetes',
+        environment: 'dev',
+        approvedCommit: HEAD,
+      },
+    );
+  });
+
+  it('refuses images that were not built, or whose build failed', async () => {
+    expect(await reasons({ filesAt: async () => project })).toContain(
+      'not every image was built',
+    );
+    expect(await reasons({ buildPassed: async () => false })).toContain(
+      'has not passed',
+    );
+    expect(await reasons({ isAncestor: async () => false })).toContain(
+      'not a commit of this project',
+    );
+  });
+
+  it('refuses an image that was built without the scan', async () => {
+    const withoutScan = edit(project, WORKFLOW, 'Scan the image', 'Nothing');
+    expect(
+      await reasons({
+        filesAt: async commit => (commit === HEAD ? built : withoutScan),
+      }),
+    ).toContain('built with another workflow');
+  });
+
+  it('refuses to move a project to another team', async () => {
+    const current = await approve({ commit: HEAD, platform, source: source() });
+    expect(
+      await reasons({}, { current: { ...current, team: 'team-payments' } }),
+    ).toContain('registered for team-payments');
+  });
+
+  it('refuses an environment that the project does not have', async () => {
+    expect(await reasons({}, { environment: 'prod' })).toContain(
+      'no environment "prod"',
+    );
+  });
+});
+
+describe('platform data', () => {
+  it.each([
+    ['standards/company.yaml', 'image-scan,', 'audit,', 'provides "audit"'],
+    [
+      'golden-paths/java-microservices-kubernetes.yaml',
+      'allowed: [ghcr]',
+      'allowed: [ghcr, jfrog]',
+      'no module supports registry "jfrog"',
+    ],
+    [
+      'modules/image-scan/module.yaml',
+      'ci.scan:',
+      'ci.scna:',
+      'unknown slot "ci.scna"',
+    ],
+    ['modules/backstage/module.yaml', 'index.md', 'home.md', 'is missing'],
+  ])('refuses a mistake in %s', (file, from, to, message) => {
+    expect(
+      problems(() => loadPlatform(edit(platformFiles, file, from, to), 'x')),
+    ).toContain(message);
+  });
+});

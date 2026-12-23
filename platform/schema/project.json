@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "idp.yaml: what one project needs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "requirements", "goldenPath", "services", "environments"],
+  "properties": {
+    "apiVersion": { "const": "idp/v1" },
+    "kind": { "const": "Project" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "owner"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name", "description": "Also the repository name." },
+        "description": { "type": "string", "maxLength": 200, "pattern": "^[^\\r\\n]*$" },
+        "owner": { "$ref": "#/$defs/name", "description": "The team. Also its namespace in the cluster." },
+        "system": { "$ref": "#/$defs/name" }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "architecture", "target"],
+      "properties": {
+        "language": { "type": "string" },
+        "architecture": { "enum": ["microservices", "monolith"] },
+        "target": { "enum": ["kubernetes", "vm"] }
+      }
+    },
+    "goldenPath": { "type": "string", "pattern": "^[a-z][a-z0-9-]*@\\d+\\.\\d+\\.\\d+$" },
+    "options": { "type": "object", "additionalProperties": { "type": "string" } },
+    "settings": { "type": "object", "additionalProperties": { "type": ["string", "integer"] } },
+    "services": { "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/name" } },
+    "environments": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["dev", "test", "prod"] } }
+  },
+  "$defs": { "name": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "minLength": 2, "maxLength": 40 } }
+}

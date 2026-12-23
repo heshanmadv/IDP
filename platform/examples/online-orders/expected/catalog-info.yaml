@@ -1,0 +1,33 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: online-orders-orders
+  description: "Orders and payments of the online shop"
+  annotations:
+    github.com/project-slug: Adaptive-idp/online-orders
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-id: online-orders-orders
+    idp.io/golden-path: java-microservices-kubernetes@1.0.0
+  tags: [java, microservices]
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-orders
+  system: online-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: online-orders-payments
+  description: "Orders and payments of the online shop"
+  annotations:
+    github.com/project-slug: Adaptive-idp/online-orders
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-id: online-orders-payments
+    idp.io/golden-path: java-microservices-kubernetes@1.0.0
+  tags: [java, microservices]
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-orders
+  system: online-shop

@@ -1,0 +1,23 @@
+# Company standards. Every golden path must follow them.
+apiVersion: idp/v1
+kind: Standards
+metadata: { version: 1.0.0 }
+
+github: { organization: Adaptive-idp }
+
+# A project without these is refused.
+required: [image-scan, health-checks]
+
+# A project may change a setting in idp.yaml. "allowed" limits the choice.
+settings:
+  javaVersion: { default: 21, allowed: [21, 25] }
+  springBootVersion: { default: 4.2.1, allowed: [4.2.1] }
+  javaBasePackage: { default: com.example }
+
+# Images that a project may run but does not build itself.
+allowedImages: []
+
+rules:
+  - id: prod-has-two-copies
+    when: { environment: prod }
+    require: { minReplicas: 2 }

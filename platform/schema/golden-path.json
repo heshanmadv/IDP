@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A golden path: a recommended base with options",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "fits", "modules", "options"],
+  "properties": {
+    "apiVersion": { "const": "idp/v1" },
+    "kind": { "const": "GoldenPath" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "title", "description"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "title": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "fits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "architecture", "target"],
+      "properties": { "language": { "type": "string" }, "architecture": { "type": "string" }, "target": { "type": "string" } }
+    },
+    "modules": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "options": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["default", "allowed"],
+        "properties": {
+          "default": { "type": "string" },
+          "allowed": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

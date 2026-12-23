@@ -1,0 +1,125 @@
+# Phase 14 - Golden paths: create the first project (A1)
+
+## Result
+One command turns `idp.yaml` and one Score file per service into a complete Java project: code with tests,
+Dockerfile, build with image scan, Kubernetes files and catalog entries. Argo CD deploys only a commit that
+passed the company rules.
+
+```
+idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> idp approve -> Argo CD deploys
+```
+
+## Files
+| File | Purpose |
+|---|---|
+| `platform/golden-paths/` | the golden paths: modules, options and their defaults |
+| `platform/modules/<name>/` | one ability each, with its templates |
+| `platform/standards/company.yaml` | rules and versions for every project |
+| `platform/examples/online-orders/` | an example, and the files the engine must create for it |
+| `portal/packages/golden-path-engine/` | the engine; start it with `scripts/idp.sh` |
+| `deploy/argocd/projects/` | what each team may deploy, and where |
+| `deploy/argocd/apps/team-projects.yaml` | deploys every approved project |
+| `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
+
+## Commands
+| Command | What it does |
+|---|---|
+| `./scripts/idp.sh validate <folder>` | checks `idp.yaml` and `score/`, changes nothing |
+| `./scripts/idp.sh render <folder>` | creates or updates the files; keeps files that the team edited |
+| `./scripts/idp.sh check <folder>` | tests the project against the company rules |
+| `./scripts/idp.sh approve <folder> --registry <folder>` | checks the pushed commit and its build, and records it for deployment |
+
+## Set up once
+Replace `<user>@<server>` with your server login. Never paste a token into a chat or a file.
+
+1. **GitHub, organization `Adaptive-idp`:** create the private repository `idp-projects`, with a README so that
+   the branch `main` exists. Only platform engineers may write to it.
+2. **GitHub, your settings -> Developer settings:** create two tokens.
+
+    | Token | Settings |
+    |---|---|
+    | Fine-grained | Resource owner `Adaptive-idp`, all repositories, *Contents: read* and *Actions: read* |
+    | Classic | only `read:packages` (GitHub packages do not accept fine-grained tokens) |
+
+3. **Laptop:** copy the files to the server.
+   ```bash
+   cd ~/projects/IDP && scp scripts/server/create-project-secrets.sh <user>@<server>:~/idp/
+   ```
+   ```bash
+   scp infra/terraform/terraform.tfvars <user>@<server>:~/idp/terraform/
+   ```
+4. **Server:** check the free memory. The two example services use up to 1 GiB together.
+   ```bash
+   free -h
+   ```
+5. **Server:** give `team-orders` room for two Java services and their updates. The plan must show **one** change.
+   ```bash
+   cd ~/idp/terraform && terraform apply
+   ```
+6. **Server:** type the user name and the two tokens.
+   ```bash
+   bash ~/idp/create-project-secrets.sh
+   ```
+
+## Create a project
+1. **GitHub:** create the private repository `Adaptive-idp/online-orders`, completely empty.
+2. **Laptop:** create the project and check it.
+   ```bash
+   cd ~/projects && cp -r IDP/platform/examples/online-orders/input online-orders
+   ```
+   ```bash
+   ./IDP/scripts/idp.sh render online-orders && ./IDP/scripts/idp.sh check online-orders
+   ```
+3. **Laptop:** push it.
+   ```bash
+   cd ~/projects/online-orders && git init -b main && git add -A && git commit -m "Create project"
+   ```
+   ```bash
+   git remote add origin https://github.com/Adaptive-idp/online-orders.git && git push -u origin main
+   ```
+4. **GitHub:** wait until `idp-build` is green. It then commits the new image version.
+5. **Laptop:** approve it. Type the fine-grained token when asked; it is not shown or stored.
+   ```bash
+   cd ~/projects && git clone https://github.com/Adaptive-idp/idp-projects.git
+   ```
+   ```bash
+   read -rsp "Token: " GITHUB_TOKEN && export GITHUB_TOKEN && ./IDP/scripts/idp.sh approve online-orders --registry idp-projects; unset GITHUB_TOKEN
+   ```
+   ```bash
+   cd idp-projects && git add -A && git commit -m "Approve online-orders" && git push
+   ```
+6. **Server:** Argo CD looks for changes every few minutes. Both pods must become `1/1 Running`.
+   ```bash
+   kubectl get pods -n team-orders -w
+   ```
+
+## Check
+- Running `idp.sh render` again changes nothing.
+- Remove the scan step from `.github/workflows/idp-build.yaml` and push: `idp.sh approve` refuses the commit, and
+  the old version keeps running. `idp.sh render` restores the file.
+- A second project of the same team can also have a service `payments`: its name in the cluster is different.
+
+## Which files may a team edit?
+| Mode | Example | Rule |
+|---|---|---|
+| normal | `Dockerfile`, `deploy/k8s/base/orders.yaml` | may be edited; updates then keep the team's version |
+| protected | `idp-build.yaml`, `kustomization.yaml` in `base` and `env` | must stay as created |
+| once | `src/`, the service's `pom.xml` | created once, then owned by the team |
+| recorded | `deploy/k8s/images/kustomization.yaml` | written by the build |
+
+Own Kubernetes files go in `deploy/k8s/extra/`.
+
+## Known limits
+- One environment of a project is deployed, because a team has one namespace. `--environment` chooses it.
+- Databases, volumes and placeholders in a Score file are refused, not ignored. Databases come in A2.
+- An image is trusted because its build passed. Someone who may write to the organization's packages could still
+  replace an image. Signed images would close this gap.
+- To remove a project from the cluster, delete its file in `idp-projects`.
+
+## Troubleshooting
+| Symptom | Look at |
+|---|---|
+| `team-projects` shows *authentication required* | the fine-grained token, step 6 of the setup |
+| `ImagePullBackOff` | the classic token; is the package in the organization? |
+| Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
+| `approve`: *has not passed* | wait until the whole `idp-build` run is green, then try again |

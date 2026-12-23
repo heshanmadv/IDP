@@ -1,0 +1,8 @@
+# The build writes the image versions here. Do not edit it by hand.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+<% for s in services %>
+  - name: << s.image >>
+    newTag: << s.version >>
+<% endfor %>

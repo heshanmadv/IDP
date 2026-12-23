@@ -1,0 +1,30 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: spring-boot
+  version: 1.0.0
+  description: Maven project with one Spring Boot application per service.
+slots:
+  maven.dependencies: list # { groupId, artifactId, scope? }
+  maven.boms: list # { groupId, artifactId, version }
+  spring.properties: map
+contributes:
+  maven.dependencies:
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-webmvc }
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-actuator }
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-webmvc-test, scope: test }
+  spring.properties:
+    server.shutdown: graceful
+    management.endpoints.web.exposure.include: health
+    management.endpoint.health.probes.enabled: 'true'
+files:
+  - { template: pom.xml, path: pom.xml }
+  - { template: gitignore, path: .gitignore, mode: once }
+  - { template: dockerignore, path: .dockerignore }
+  - { template: service-pom.xml, path: 'services/<< service.name >>/pom.xml', forEach: service, mode: once }
+  - { template: Dockerfile, path: 'services/<< service.name >>/Dockerfile', forEach: service }
+  - { template: idp.properties, path: 'services/<< service.name >>/src/main/resources/idp.properties', forEach: service }
+  - { template: application.properties, path: 'services/<< service.name >>/src/main/resources/application.properties', forEach: service, mode: once }
+  - { template: Application.java, path: 'services/<< service.name >>/src/main/java/<< service.javaPackage | replace(".", "/") >>/Application.java', forEach: service, mode: once }
+  - { template: HelloController.java, path: 'services/<< service.name >>/src/main/java/<< service.javaPackage | replace(".", "/") >>/HelloController.java', forEach: service, mode: once }
+  - { template: ApplicationTest.java, path: 'services/<< service.name >>/src/test/java/<< service.javaPackage | replace(".", "/") >>/ApplicationTest.java', forEach: service, mode: once }

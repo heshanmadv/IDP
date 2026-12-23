@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Company standards for every project",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "github", "required", "settings", "rules"],
+  "properties": {
+    "apiVersion": { "const": "idp/v1" },
+    "kind": { "const": "Standards" },
+    "metadata": { "type": "object", "additionalProperties": false, "required": ["version"], "properties": { "version": { "type": "string" } } },
+    "github": { "type": "object", "additionalProperties": false, "required": ["organization"], "properties": { "organization": { "type": "string" } } },
+    "required": { "description": "Every project gets a module that provides these.", "type": "array", "items": { "type": "string" } },
+    "settings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["default"],
+        "properties": {
+          "default": { "type": ["string", "integer"] },
+          "allowed": { "type": "array", "items": { "type": ["string", "integer"] } }
+        }
+      }
+    },
+    "allowedImages": { "description": "Images from outside that a project may run.", "type": "array", "items": { "type": "string" } },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "when", "require"],
+        "properties": {
+          "id": { "type": "string" },
+          "when": { "type": "object", "additionalProperties": false, "required": ["environment"], "properties": { "environment": { "type": "string" } } },
+          "require": { "type": "object", "additionalProperties": false, "required": ["minReplicas"], "properties": { "minReplicas": { "type": "integer", "minimum": 1 } } }
+        }
+      }
+    }
+  }
+}

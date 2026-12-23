@@ -1,0 +1,12 @@
+apiVersion: idp/v1
+kind: Project
+metadata:
+  name: online-orders
+  description: Orders and payments of the online shop
+  owner: team-orders
+  system: online-shop
+requirements: { language: java, architecture: microservices, target: kubernetes }
+goldenPath: java-microservices-kubernetes@1.0.0
+options: { registry: ghcr }
+services: [orders, payments]
+environments: [dev]

@@ -1,0 +1,10 @@
+# Generated and protected by the IDP. Argo CD deploys this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+components:
+  - ../../images
+replicas:
+  - { name: online-orders-orders, count: 1 }
+  - { name: online-orders-payments, count: 1 }
