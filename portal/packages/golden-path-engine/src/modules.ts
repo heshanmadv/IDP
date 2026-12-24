@@ -4,6 +4,7 @@ import { GoldenPath, Module, Platform } from './types';
 /**
  * Golden path modules first, then the ones that options or company standards
  * add, by name. The order is always the same, so the result is too.
+ * A module's conditions can also use "target", for example for monitoring.
  */
 export function selectModules(
   goldenPath: GoldenPath,
@@ -15,12 +16,16 @@ export function selectModules(
     a.metadata.name < b.metadata.name ? -1 : 1,
   );
   const problems: string[] = [];
+  const facts: Record<string, string> = {
+    ...options,
+    target: goldenPath.fits.target,
+  };
 
   for (const m of others) {
     const conditions = Object.entries(m.appliesWhen ?? {});
     if (
       conditions.length &&
-      conditions.every(([option, values]) => values.includes(options[option]))
+      conditions.every(([option, values]) => values.includes(facts[option]))
     ) {
       selected.add(m.metadata.name);
     }

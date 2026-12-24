@@ -1,0 +1,38 @@
+# Generated and protected by the IDP. Change the files in score/ instead, then run "idp render".
+# On the VM, the name of this Compose project is idp-<< project.name >>.
+services:
+<% for s in services %>
+  << s.name >>:
+    image: << s.image >>:${IDP_VERSION:?}
+    restart: unless-stopped
+    # Reachable only from the VM itself, unless its config file sets another VM_ADDRESS.
+    ports: ['${VM_ADDRESS:-127.0.0.1}:<< s.port >>:<< s.targetPort >>']
+<% if s.variables | length %>
+    environment:
+<% for v in s.variables %>
+      << v.name | dump >>: << v.value | replace('$', '$$') | dump >>
+<% endfor %>
+<% endif %>
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:<< s.targetPort >>/actuator/health/readiness']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # Java starts slowly on a small CPU limit: allow up to 3 minutes.
+      start_period: 3m
+    # Spring Boot needs up to 30 seconds to finish open requests.
+    stop_grace_period: 35s
+    # << s.resources.limits.memory >> of memory and no swap
+    mem_limit: << s.resources.limits.memory | bytes >>
+    memswap_limit: << s.resources.limits.memory | bytes >>
+    mem_reservation: << s.resources.requests.memory | bytes >>
+    cpus: << s.resources.limits.cpu | cores >>
+    pids_limit: 512
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: '3' }
+<% endfor %>

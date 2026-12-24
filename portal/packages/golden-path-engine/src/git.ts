@@ -24,7 +24,7 @@ export function localSource(folder: string, token?: string): ProjectSource {
       const names = git(folder, 'ls-tree', '-r', '-z', '--name-only', commit);
       for (const path of names.split('\0').filter(Boolean)) {
         // Only text that the checks read. Source code is not needed.
-        if (/\.(ya?ml|lock|properties|xml)$/.test(path)) {
+        if (/\.(ya?ml|lock|properties|xml|env)$/.test(path)) {
           files.set(path, `${git(folder, 'show', `${commit}:${path}`)}\n`);
         }
       }

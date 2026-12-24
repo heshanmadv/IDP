@@ -8,7 +8,7 @@ metadata:
   description: All engineering teams
 spec:
   type: organization
-  children: [platform-team, team-orders, team-payments]
+  children: [platform-team, team-orders, team-payments, team-billing]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Group
@@ -38,6 +38,17 @@ metadata:
   name: team-payments
   title: Payments Team
   description: Demo team that owns the payment services (sample data)
+spec:
+  type: team
+  parent: engineering
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-billing
+  title: Billing Team
+  description: Demo team that owns the billing application (sample data)
 spec:
   type: team
   parent: engineering

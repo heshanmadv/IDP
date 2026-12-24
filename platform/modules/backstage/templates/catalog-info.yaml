@@ -10,7 +10,9 @@ metadata:
   annotations:
     github.com/project-slug: << github.organization >>/<< project.name >>
     backstage.io/techdocs-ref: dir:.
+<% if requirements.target == 'kubernetes' %>
     backstage.io/kubernetes-id: << s.fullName >>
+<% endif %>
     idp.io/golden-path: << goldenPath.name >>@<< goldenPath.version >>
   tags: [<< requirements.language >>, << requirements.architecture >>]
 spec:

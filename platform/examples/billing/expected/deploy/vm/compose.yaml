@@ -1,0 +1,30 @@
+# Generated and protected by the IDP. Change the files in score/ instead, then run "idp render".
+# On the VM, the name of this Compose project is idp-billing.
+services:
+  app:
+    image: ghcr.io/adaptive-idp/billing-app:${IDP_VERSION:?}
+    restart: unless-stopped
+    # Reachable only from the VM itself, unless its config file sets another VM_ADDRESS.
+    ports: ['${VM_ADDRESS:-127.0.0.1}:18100:8080']
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/actuator/health/readiness']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # Java starts slowly on a small CPU limit: allow up to 3 minutes.
+      start_period: 3m
+    # Spring Boot needs up to 30 seconds to finish open requests.
+    stop_grace_period: 35s
+    # 512Mi of memory and no swap
+    mem_limit: 536870912
+    memswap_limit: 536870912
+    mem_reservation: 268435456
+    cpus: 0.5
+    pids_limit: 512
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: '3' }

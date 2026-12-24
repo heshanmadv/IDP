@@ -5,7 +5,12 @@ import { render } from './render';
 import { resolveProject } from './resolve';
 import { checkPasswords } from './secrets';
 import { FileMap, GeneratedFile, Platform, ResolvedProject } from './types';
-import { parseYaml, readVersions } from './versions';
+import {
+  parseYaml,
+  readVersions,
+  readVmVersion,
+  VERSIONS_FILE,
+} from './versions';
 
 const LONG_RUNNING = ['Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet'];
 const K8S = 'deploy/k8s';
@@ -40,6 +45,9 @@ export function checkProject(files: FileMap, platform: Platform): string[] {
   if (resolved.requirements.target === 'kubernetes') {
     problems.push(...checkKubernetes(files, resolved, platform));
     problems.push(...checkPasswords(resolved, files));
+  } else if (readVmVersion(files) === undefined) {
+    // Everything else on a VM comes from protected files.
+    problems.push(`${VERSIONS_FILE.vm}: missing or not valid`);
   }
   return problems;
 }

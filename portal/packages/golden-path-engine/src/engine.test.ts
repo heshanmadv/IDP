@@ -496,6 +496,114 @@ describe('approve', () => {
   });
 });
 
+describe('monolith on a VM', () => {
+  const COMPOSE = 'deploy/vm/compose.yaml';
+  const VERSION = 'deploy/vm/version.env';
+  const SCORE = 'score/app.yaml';
+  const start = readFolder(path.join(root, 'examples/billing/input'));
+  const billing = create(start);
+  const service = (files: FileMap) =>
+    parse(files.get(COMPOSE)!, { merge: true }).services.app;
+
+  it('creates exactly the expected example files', () => {
+    const expected = readFolder(path.join(root, 'examples/billing/expected'));
+    const result = new Map([...billing].filter(([name]) => !start.has(name)));
+    result.delete(LOCK_FILE);
+    expect(Object.fromEntries(result)).toEqual(Object.fromEntries(expected));
+    expect(create(billing)).toEqual(billing);
+  });
+
+  it('contains nothing for Kubernetes and follows the company rules', () => {
+    expect([...billing.keys()].filter(k => /k8s/.test(k))).toEqual([]);
+    for (const text of billing.values()) {
+      expect(text).not.toMatch(/k8s|kubernetes/i);
+    }
+    expect(checkProject(billing, platform)).toEqual([]);
+  });
+
+  it('translates the Score file for Docker Compose', () => {
+    const files = create(
+      edit(
+        start,
+        SCORE,
+        'limits: { cpu: 500m, memory: 512Mi }',
+        'limits: { cpu: "1.5", memory: 1.5Gi }\n    variables: { PRICE: "a $5 \\"b\\"", ON: "true" }',
+      ),
+    );
+    expect(service(billing)).toMatchObject({
+      mem_limit: 512 * 1024 ** 2,
+      cpus: 0.5,
+    });
+    expect(service(files)).toMatchObject({
+      mem_limit: 1.5 * 1024 ** 3,
+      cpus: 1.5,
+      // Compose reads "$$" as one "$".
+      environment: { PRICE: 'a $$5 "b"', ON: 'true' },
+    });
+  });
+
+  it('has a metrics address for "basic", and none for "none"', () => {
+    const SETTINGS = 'services/app/src/main/resources/idp.properties';
+    expect(billing.get(SETTINGS)).toContain('include=health,prometheus\n');
+    const none = create(
+      edit(start, 'idp.yaml', 'monitoring: basic', 'monitoring: none'),
+    );
+    expect(none.get(SETTINGS)).toContain('include=health\n');
+  });
+
+  it('keeps the version that the build recorded', () => {
+    const step = parse(billing.get(WORKFLOW)!).jobs['record-version'].steps[1];
+    expect(step.run).toContain(`file=${VERSION}\n`);
+    expect(step.run).toContain('s|IDP_VERSION=.*|IDP_VERSION=${GITHUB_SHA}|');
+    const built = edit(billing, VERSION, 'not-built-yet', BUILT);
+    expect(create(built).get(VERSION)).toBe(built.get(VERSION));
+    expect(resolveProject(built, platform).services[0].version).toBe(BUILT);
+  });
+
+  it.each([
+    ['idp.yaml', '[dev]', '[prod]', 'needs 2 copies, but a VM runs one'],
+    ['idp.yaml', '[app]', '[app, web]', 'monolith has exactly one service'],
+    ['idp.yaml', 'basic', 'full', 'Choose: none, basic'],
+    [
+      SCORE,
+      'containers:',
+      'resources: { db: { type: postgres } }\ncontainers:',
+      'does not offer one',
+    ],
+  ])('refuses %s: %s -> %s', (file, from, to, message) => {
+    const changed = edit(start, file, from, to);
+    changed.set('score/web.yaml', start.get(SCORE)!.replace('app }', 'web }'));
+    expect(problems(() => resolveProject(changed, platform))).toContain(
+      message,
+    );
+  });
+
+  it.each([
+    [COMPOSE, 'read_only: true', 'privileged: true', 'protected file'],
+    [VERSION, 'not-built-yet', 'latest', 'not valid'],
+    [VERSION, 'not-built-yet', `${BUILT}\nVM_ADDRESS=0.0.0.0`, 'not valid'],
+  ])('check refuses a changed %s: %s -> %s', (file, from, to, message) => {
+    expect(
+      checkProject(edit(billing, file, from, to), platform).join('\n'),
+    ).toContain(message);
+  });
+
+  it('is approved like any other project', async () => {
+    const built = edit(billing, VERSION, 'not-built-yet', BUILT);
+    const entry = await approve({
+      commit: HEAD,
+      platform,
+      source: {
+        filesAt: async commit => (commit === HEAD ? built : billing),
+        isAncestor: async () => true,
+        changedFiles: async () => [VERSION],
+        buildPassed: async () => true,
+      },
+    });
+    expect(entry).toMatchObject({ name: 'billing', target: 'vm' });
+  });
+});
+
 describe('platform data', () => {
   it.each([
     ['standards/company.yaml', 'image-scan,', 'audit,', 'provides "audit"'],
@@ -512,6 +620,12 @@ describe('platform data', () => {
       'unknown slot "ci.scna"',
     ],
     ['modules/backstage/module.yaml', 'index.md', 'home.md', 'is missing'],
+    [
+      'golden-paths/java-monolith-vm.yaml',
+      '[none, basic]',
+      '[none, basic, full]',
+      'no module supports monitoring "full"',
+    ],
   ])('refuses a mistake in %s', (file, from, to, message) => {
     expect(
       problems(() => loadPlatform(edit(platformFiles, file, from, to), 'x')),

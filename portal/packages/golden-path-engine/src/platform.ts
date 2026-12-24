@@ -79,7 +79,10 @@ export function loadPlatform(files: FileMap, commit: string): Platform {
       }
       // Never offer something that the platform cannot create.
       for (const v of allowed.filter(a => a !== 'none')) {
-        if (!allModules.some(m => m.appliesWhen?.[option]?.includes(v))) {
+        const supports = ({ appliesWhen: when }: Module) =>
+          when?.[option]?.includes(v) &&
+          (when.target?.includes(gp.fits.target) ?? true);
+        if (!allModules.some(supports)) {
           problems.push(`${where}: no module supports ${option} "${v}"`);
         }
       }

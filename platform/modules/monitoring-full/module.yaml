@@ -4,7 +4,7 @@ metadata:
   name: monitoring-full
   version: 1.0.0
   description: A Grafana dashboard, and alerts for errors, slow answers, memory, restarts and missing metrics.
-appliesWhen: { monitoring: [full] }
+appliesWhen: { monitoring: [full], target: [kubernetes] }
 requires: [monitoring]
 contributes:
   spring.properties:

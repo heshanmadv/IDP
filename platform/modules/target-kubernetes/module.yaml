@@ -6,6 +6,9 @@ metadata:
   description: Kubernetes files (Kustomize) that Argo CD deploys.
 provides: [health-checks]
 conflicts: [target-vm]
+values:
+  versions.file: deploy/k8s/images/kustomization.yaml
+  versions.key: 'newTag: '
 slots:
   kubernetes.imagePullSecrets: list # { name }
   kubernetes.resources: list # more files or folders, seen from deploy/k8s/base

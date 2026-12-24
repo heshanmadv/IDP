@@ -1,6 +1,6 @@
 # Adaptive golden paths: design
 
-> Status: **design agreed, nothing here is implemented yet.** It is Phase 14 of the [master plan](../PLAN.md).
+> Status: **A1 is built, A2 is in progress (section 10).** It is Phase 14 of the [master plan](../PLAN.md).
 
 ## 1. Problem and goal
 
@@ -168,7 +168,6 @@ IDP/
     modules/<name>/module.yaml       plus templates/
     standards/company.yaml
     examples/                        orders, payments, billing + expected files
-    vm/                              deploy script for a VM
   portal/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
     plugins/golden-path-backend/     NEW: list, recommend and preview API
@@ -177,6 +176,7 @@ IDP/
   deploy/argocd/
     projects/                        NEW: one permission boundary per team
     apps/team-projects.yaml          NEW: deploys every registered project
+  scripts/vm/                        NEW: deploys the VM projects
 ```
 
 | Decision | Reason |
@@ -260,7 +260,7 @@ Kyverno (A6) adds one more check inside the cluster, for changes that did not co
 |---|---|---|
 | Deployed by | Argo CD | A small script on the VM, run by a timer |
 | Reads | `approvedCommit` in `idp-projects` | The same file |
-| New version | Applies the Kubernetes files | `docker compose pull`, then `up --wait` |
+| New version | Applies the Kubernetes files | `docker compose pull`, then `up --wait`; a short interruption |
 | Health check fails | Kubernetes keeps the old copies running | The script starts the previous approved commit again |
 
 The VM script **pulls** changes, the same idea as Argo CD. GitHub's own runners cannot reach a VM in a private
@@ -277,7 +277,7 @@ The architecture follows the reference architecture in the preprint
 |---|---|---|
 | Developer Control | Backstage, `idp.yaml`, Score files | Portal exists, the rest is planned |
 | Integration and Delivery | Engine (the paper's orchestrator), GitHub Actions, GHCR, Argo CD | Tools exist, the engine is planned |
-| Resource | Kubernetes, VM, PostgreSQL | Kubernetes exists, project databases and VM are planned |
+| Resource | Kubernetes, VM, PostgreSQL | Kubernetes and project databases exist, VM code is ready |
 | Observability | Prometheus and Grafana, later Loki and Tempo | Metrics exist, logs and traces are planned |
 | Security | Image scan, approval gate, Sealed Secrets, team permissions, Kyverno | Sign-in and access rules exist, the rest is planned |
 | AI | Left out for now | Not planned |
@@ -298,7 +298,7 @@ example, exact file formats and a test plan.
 | Backstage scaffolder | Use for the form and creating repositories | Creation only; it does not update projects |
 | Score file format | Use for services | Open specification, works for Kubernetes and Docker Compose |
 | `score-k8s` | Tested in A1, not used | Two runs give different files (see section 9) |
-| `score-compose` | Test at the start of A2 | It may replace part of our own templates |
+| `score-compose` | Not used | Its documentation says that it ignores memory limits and HTTP health checks |
 | Copier | Borrow the update idea | Module composition and rules would still be ours |
 | Kratix, Humanitec | Not used | Much heavier to run and learn |
 
@@ -379,8 +379,8 @@ Build in this order, one at a time:
 |---|---|---|
 | 1 ✅ | Matcher and `idp recommend` | Correct path and reason for each example |
 | 2 ✅ | `monitoring` modules: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
-| 3 (code ready) | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
-| 4 | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
+| 3 ✅ | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
+| 4 (code ready) | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
 | 5 | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |
 | 6 | `consul` module, last | Two services find each other through Consul |
 
@@ -393,13 +393,22 @@ Build in this order, one at a time:
 - **GitHub deploys the example to a small cluster** in `platform-check`, so the database, passwords and health checks are
   tested before a team uses a new version.
 
+### VM decisions
+
+- **The Compose file is protected.** Everybody who can write a Compose file can take over the machine. Teams change memory,
+  processor, port and variables in the Score file.
+- **cron starts the script**, because it needs no administrator rights. A lock prevents two runs at the same time.
+- **An unhealthy commit is remembered**, so that it does not interrupt the application every 2 minutes.
+- **A module can depend on the target**, for example `appliesWhen: { monitoring: [basic], target: [vm] }`. The same option can
+  then mean different files on Kubernetes and on a VM.
+
 ### Monitoring levels
 
 | Level | Kubernetes | VM |
 |---|---|---|
 | none | Nothing | Nothing |
 | basic | Metrics collected, "service down" alert | Health check and metrics address |
-| full | Basic, plus dashboard and more alerts | Collected by central Prometheus in A6 |
+| full | Basic, plus dashboard and more alerts | Not offered; central Prometheus comes in A6 |
 
 ### Done when: the three teams work
 

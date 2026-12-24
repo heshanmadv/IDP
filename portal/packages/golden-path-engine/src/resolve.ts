@@ -10,7 +10,7 @@ import {
   ScoreWorkload,
 } from './types';
 import { renderString } from './template';
-import { NOT_BUILT, readVersions } from './versions';
+import { NOT_BUILT, readVersions, readVmVersion } from './versions';
 
 /** Longest name that Kubernetes accepts for a Service. */
 const MAX_NAME = 63;
@@ -61,6 +61,13 @@ export function resolveProject(
         `idp.yaml: ${pathName} is for ${key} "${offered}", you asked for "${wanted}"`,
       );
     }
+  }
+
+  if (
+    project.requirements.architecture === 'monolith' &&
+    project.services.length > 1
+  ) {
+    problems.push('idp.yaml: a monolith has exactly one service');
   }
 
   // ---- options: project choice, then golden path default
@@ -154,7 +161,6 @@ export function resolveProject(
       problems.push(`${path}: "${name}" is not in the services of idp.yaml`);
     }
   }
-  throwIfAny(problems);
 
   const environments = project.environments.map(name => ({
     name,
@@ -165,6 +171,16 @@ export function resolveProject(
         .map(rule => rule.require.minReplicas),
     ),
   }));
+
+  // Refused, because the rule would silently not be followed.
+  for (const { name, replicas } of environments) {
+    if (project.requirements.target === 'vm' && replicas > 1) {
+      problems.push(
+        `idp.yaml: "${name}" needs ${replicas} copies, but a VM runs one. Use a golden path for Kubernetes.`,
+      );
+    }
+  }
+  throwIfAny(problems);
 
   const context = { ...base, services, environments, values };
   return { ...context, modules, slots: fillSlots(modules, context) };
@@ -180,6 +196,7 @@ function resolveService(
   platform: Platform,
   base: {
     project: { name: string };
+    requirements: { target: string };
     options: Record<string, string>;
     settings: Record<string, string | number>;
   },
@@ -221,6 +238,10 @@ function resolveService(
       problems.push(
         `${path}: "${more[0]}" of resource "${key}" is not supported yet`,
       );
+    } else if (base.options.database === undefined) {
+      problems.push(
+        `${path}: asks for a database, but this golden path does not offer one`,
+      );
     } else if (base.options.database !== 'postgres') {
       problems.push(
         `${path}: asks for a database. Set "database: postgres" in the options of idp.yaml`,
@@ -256,6 +277,10 @@ function resolveService(
 
   const [port] = ports;
   const image = `${values['image.prefix']}/${fullName}`;
+  const version =
+    base.requirements.target === 'vm'
+      ? readVmVersion(files)
+      : readVersions(files)?.get(image);
   return {
     name,
     fullName,
@@ -263,7 +288,7 @@ function resolveService(
     port: port.port,
     targetPort: port.targetPort ?? port.port,
     image,
-    version: readVersions(files)?.get(image) ?? NOT_BUILT,
+    version: version ?? NOT_BUILT,
     variables: Object.entries(container.variables ?? {}).map(([n, value]) => ({
       name: n,
       value,

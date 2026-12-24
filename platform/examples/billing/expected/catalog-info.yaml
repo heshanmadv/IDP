@@ -1,0 +1,14 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: billing-app
+  description: "Creates and sends the invoices"
+  annotations:
+    github.com/project-slug: Adaptive-idp/billing
+    backstage.io/techdocs-ref: dir:.
+    idp.io/golden-path: java-monolith-vm@1.0.0
+  tags: [java, monolith]
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-billing

@@ -14,7 +14,7 @@
       "properties": { "name": { "type": "string" }, "version": { "type": "string" }, "description": { "type": "string" } }
     },
     "appliesWhen": {
-      "description": "Option values that switch this module on.",
+      "description": "Option values that switch this module on. \"target\" is the target of the golden path.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string" } }

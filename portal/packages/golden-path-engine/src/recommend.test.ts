@@ -148,5 +148,9 @@ describe('recommend', () => {
     expect(describeRecommendation(answer, real)).toContain(
       'included  image-scan, health-checks',
     );
+    const vm = recommend({ requirements: VM, options: {} }, real);
+    expect(names(vm.best)).toEqual(['java-monolith-vm']);
+    const full = { requirements: VM, options: { monitoring: 'full' } };
+    expect(recommend(full, real).best).toEqual([]);
   });
 });

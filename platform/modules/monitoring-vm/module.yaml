@@ -1,0 +1,13 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: monitoring-vm
+  version: 1.0.0
+  description: A metrics address on the VM, ready for Prometheus. It is not collected yet.
+appliesWhen: { monitoring: [basic], target: [vm] }
+requires: [target-vm, spring-boot]
+provides: [monitoring]
+contributes:
+  maven.dependencies:
+    - { groupId: io.micrometer, artifactId: micrometer-registry-prometheus, scope: runtime }
+  spring.endpoints: [prometheus]

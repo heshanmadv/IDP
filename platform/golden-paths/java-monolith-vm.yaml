@@ -1,0 +1,12 @@
+apiVersion: idp/v1
+kind: GoldenPath
+metadata:
+  name: java-monolith-vm
+  version: 1.0.0
+  title: Java monolith on a VM
+  description: One Spring Boot application, deployed on a VM with Docker Compose.
+fits: { language: java, architecture: monolith, target: vm }
+modules: [spring-boot, target-vm, github-actions, backstage]
+options:
+  registry: { default: ghcr, allowed: [ghcr] }
+  monitoring: { default: basic, allowed: [none, basic] }

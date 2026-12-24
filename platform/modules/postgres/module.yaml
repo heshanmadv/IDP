@@ -4,7 +4,7 @@ metadata:
   name: postgres
   version: 1.0.0
   description: A PostgreSQL database for each service that asks for one in its Score file.
-appliesWhen: { database: [postgres] }
+appliesWhen: { database: [postgres], target: [kubernetes] }
 requires: [target-kubernetes, spring-boot]
 contributes:
   kubernetes.resources: [../database]

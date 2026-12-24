@@ -1,7 +1,7 @@
 name: Platform check
 
 # Tests the golden path engine, then builds the example project that it creates
-# and deploys it to a small cluster inside the job.
+# and deploys it to a small cluster inside the job. The VM example runs with Docker Compose.
 # Actions are pinned to full commit ids: a version tag can be moved to other code.
 on:
   push:
@@ -9,6 +9,7 @@ on:
     paths: &paths
       - 'platform/**'
       - 'portal/packages/golden-path-engine/**'
+      - 'scripts/vm/**'
       - 'deploy/argocd/apps/sealed-secrets.yaml'
       - '.github/workflows/platform-check.yaml'
   pull_request:
@@ -174,3 +175,96 @@ jobs:
             echo "== $pod"
             kubectl -n team-orders logs "$pod" --tail 40 || true
           done
+
+  vm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/adaptive-idp/billing-app
+      # Stand-ins for commit ids: the build uses them as image versions.
+      GOOD: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      BROKEN: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      FIXED: cccccccccccccccccccccccccccccccccccccccc
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the engine
+        working-directory: portal
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Create the project and its images
+        run: |
+          mkdir -p /tmp/git /tmp/vm
+          cp -r platform/examples/billing/input /tmp/git/billing.git
+          ./scripts/idp.sh render /tmp/git/billing.git
+          ./scripts/idp.sh check /tmp/git/billing.git
+          docker build -q -t "$IMAGE:$GOOD" -f /tmp/git/billing.git/services/app/Dockerfile /tmp/git/billing.git
+          docker tag "$IMAGE:$GOOD" "$IMAGE:$FIXED"
+          # It starts, but listens on the wrong port, so its health check fails.
+          printf 'FROM %s\nENV SERVER_PORT=9999\n' "$IMAGE:$GOOD" | docker build -q -t "$IMAGE:$BROKEN" -
+          cp scripts/vm/deploy.sh /tmp/vm/
+          printf 'GIT_BASE=file:///tmp/git\nWAIT=120\n' > /tmp/vm/config
+      - name: Deploy, break, repair and remove it
+        run: |
+          git config --global user.name test
+          git config --global user.email test@example.com
+          git init -q -b main /tmp/git/billing.git
+          git init -q -b main /tmp/git/idp-projects.git
+          mkdir /tmp/git/idp-projects.git/projects
+
+          save() { git -C "$1" add -A && git -C "$1" commit -qm change; }
+          release() { # like the build, then like "idp approve"
+            sed -i "s|IDP_VERSION=.*|IDP_VERSION=$1|" /tmp/git/billing.git/deploy/vm/version.env
+            save /tmp/git/billing.git
+            printf 'name: billing\ntarget: vm\napprovedCommit: %s\n' "$(git -C /tmp/git/billing.git rev-parse HEAD)" \
+              > /tmp/git/idp-projects.git/projects/billing.yaml
+            save /tmp/git/idp-projects.git
+            bash /tmp/vm/deploy.sh
+          }
+          id() { docker ps -q --no-trunc --filter label=com.docker.compose.project=idp-billing; }
+          expect() { # the wanted version runs and answers
+            [ "$(docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$(id)")" = "$IMAGE:$1 healthy" ]
+            curl -fsS http://127.0.0.1:18100/actuator/health | grep '"status":"UP"'
+          }
+
+          echo "== first version"
+          release "$GOOD"
+          expect "$GOOD"
+          curl -fsS http://127.0.0.1:18100/actuator/prometheus | grep -m1 '^jvm_memory_used_bytes'
+          docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}} {{json .HostConfig.PortBindings}}' "$(id)" | tee /tmp/limits
+          grep -q '^536870912 500000000 true false {"8080/tcp":\[{"HostIp":"127.0.0.1","HostPort":"18100"}\]}$' /tmp/limits
+
+          echo "== nothing new: the same container keeps running"
+          before="$(id)"
+          bash /tmp/vm/deploy.sh
+          [ "$before" = "$(id)" ]
+
+          echo "== broken version: goes back"
+          release "$BROKEN"
+          expect "$GOOD"
+          before="$(id)"
+          bash /tmp/vm/deploy.sh
+          [ "$before" = "$(id)" ]
+
+          echo "== repaired version: the old image is removed"
+          release "$FIXED"
+          expect "$FIXED"
+          if docker image inspect "$IMAGE:$GOOD" > /dev/null 2>&1; then echo "it is still there"; exit 1; fi
+
+          echo "== not in the list any more"
+          git -C /tmp/git/idp-projects.git rm -q projects/billing.yaml
+          save /tmp/git/idp-projects.git
+          bash /tmp/vm/deploy.sh
+          [ -z "$(id)" ]
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          docker ps -a
+          cat /tmp/vm/projects/billing/output || true
+          for c in $(docker ps -aq); do docker logs --tail 40 "$c"; done

@@ -2,11 +2,11 @@
 
 ## Result
 One command turns `idp.yaml` and one Score file per service into a complete Java project: code with tests,
-Dockerfile, build with image scan, Kubernetes files and catalog entries. Argo CD deploys only a commit that
-passed the company rules.
+Dockerfile, build with image scan, deployment files and catalog entries. Only a commit that passed the company
+rules is deployed: by Argo CD on Kubernetes, or by a small script on a VM.
 
 ```
-idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> idp approve -> Argo CD deploys
+idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> idp approve -> Argo CD or VM deploys
 ```
 
 ## Files
@@ -15,12 +15,13 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `platform/golden-paths/` | the golden paths: modules, options and their defaults |
 | `platform/modules/<name>/` | one ability each, with its templates |
 | `platform/standards/company.yaml` | rules and versions for every project |
-| `platform/examples/online-orders/` | an example, and the files the engine must create for it |
+| `platform/examples/<name>/` | an example, and the files the engine must create for it |
 | `portal/packages/golden-path-engine/` | the engine; start it with `scripts/idp.sh` |
 | `deploy/argocd/projects/` | what each team may deploy, and where |
 | `deploy/argocd/apps/team-projects.yaml` | deploys every approved project |
 | `deploy/argocd/apps/sealed-secrets.yaml` | decrypts passwords inside the cluster |
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
+| `scripts/vm/` | installs and runs the deployment script of a VM |
 | `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
 
 ## Commands
@@ -212,6 +213,74 @@ options: { registry: ghcr, monitoring: full, database: postgres }
 - A new password file does not change the password inside an existing database.
 - A new cluster has a new key: get the certificate again, delete the password files and run `idp.sh secrets`.
 
+## Java monolith on a VM (A2)
+The golden path `java-monolith-vm` creates one Spring Boot application that runs with Docker Compose, without Kubernetes.
+Any Linux machine with Docker can be the VM. Here it is the university server, next to the cluster but not inside it.
+
+A script on the VM, `~/idp-vm/deploy.sh`, runs every 2 minutes and reads the same list of approved commits as Argo CD:
+
+| Situation | What it does |
+|---|---|
+| New approved commit | downloads the image, starts it, waits until it is healthy |
+| New version is not healthy after 5 minutes | starts the previous version again; tries again only after a new commit is approved |
+| Project removed from `idp-projects` | stops and removes it |
+
+**Create the example `billing`**
+
+1. **Server:** check that it can be the VM: Docker Compose must be 2.22 or newer, and the second command must print nothing.
+   ```bash
+   docker compose version
+   ```
+   ```bash
+   ss -tln | grep ':18100 '
+   ```
+2. **GitHub:** create the private repository `Adaptive-idp/billing`, completely empty.
+3. **Laptop:** create the project and push it.
+   ```bash
+   cd ~/projects && cp -r IDP/platform/examples/billing/input billing
+   ```
+   ```bash
+   ./IDP/scripts/idp.sh render billing && ./IDP/scripts/idp.sh check billing
+   ```
+   ```bash
+   cd billing && git init -b main && git add -A && git commit -m "Create project"
+   ```
+   ```bash
+   git remote add origin https://github.com/Adaptive-idp/billing.git && git push -u origin main
+   ```
+4. **GitHub:** wait until all jobs of `idp-build` are green.
+5. **Laptop:** approve it with the fine-grained token.
+   ```bash
+   cd ~/projects && read -rsp "Token: " GITHUB_TOKEN && export GITHUB_TOKEN && ./IDP/scripts/idp.sh approve billing --registry idp-projects; unset GITHUB_TOKEN
+   ```
+   ```bash
+   cd ~/projects/idp-projects && git add -A && git commit -m "Approve billing" && git push
+   ```
+6. **Laptop, only once:** copy the scripts to the VM.
+   ```bash
+   cd ~/projects/IDP && ssh <user>@<server> mkdir -p idp-vm && scp scripts/vm/*.sh <user>@<server>:idp-vm/
+   ```
+7. **Server, only once:** type the user name and the same two tokens as for the cluster. It then deploys `billing`.
+   ```bash
+   bash ~/idp-vm/install.sh
+   ```
+8. **Server:** the answer must contain `"status":"UP"`.
+   ```bash
+   curl http://127.0.0.1:18100/actuator/health
+   ```
+
+**Limits**
+
+- A new version means a short interruption, because one copy stops before the next one starts. An environment that
+  needs two copies, such as `prod`, is refused.
+- The application answers only on the VM itself. Put a reverse proxy with HTTPS in front of it, or set `VM_ADDRESS`
+  in `~/idp-vm/config` to another address of the VM.
+- `basic` monitoring offers metrics at `/actuator/prometheus`, but nothing collects them until A6. There is no database option.
+- Going back restores the application only, not data that a new version changed.
+- Every VM with this script runs all VM projects. Selecting projects per VM is needed before a second VM is added.
+- The tokens are in `~/idp-vm`, readable only by your user and administrators. To stop everything, delete the line in
+  `crontab -e`.
+
 ## Change an existing project
 This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 
@@ -252,4 +321,6 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | `approve`: *images are older than the code* | `idp-build` is still running or failed: open **Actions** of the project |
+| VM: nothing happens, or the old version still runs | `tail -30 ~/idp-vm/deploy.log`; to try the same commit again: `rm ~/idp-vm/projects/<name>/failed` |
+| VM: *port is already allocated* | another program uses the port: change `port` in `score/app.yaml` |
 | `approve`: *has not passed* | wait until the whole `idp-build` run is green, then try again |

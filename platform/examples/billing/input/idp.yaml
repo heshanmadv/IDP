@@ -1,0 +1,11 @@
+apiVersion: idp/v1
+kind: Project
+metadata:
+  name: billing
+  description: Creates and sends the invoices
+  owner: team-billing
+requirements: { language: java, architecture: monolith, target: vm }
+goldenPath: java-monolith-vm@1.0.0
+options: { registry: ghcr, monitoring: basic }
+services: [app]
+environments: [dev]

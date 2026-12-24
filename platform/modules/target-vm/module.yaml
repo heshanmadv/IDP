@@ -1,0 +1,16 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: target-vm
+  version: 1.0.0
+  description: Docker Compose file that scripts/vm/deploy.sh starts on a VM.
+provides: [health-checks]
+conflicts: [target-kubernetes]
+values:
+  versions.file: deploy/vm/version.env
+  versions.key: IDP_VERSION=
+files:
+  # Protected: with a changed Compose file, a team could take over the whole VM.
+  - { template: compose.yaml, path: deploy/vm/compose.yaml, mode: protected }
+  # Written by the build after each new image.
+  - { template: version.env, path: deploy/vm/version.env, mode: recorded }

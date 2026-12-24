@@ -50,8 +50,8 @@ jobs:
           ref: main
       - name: Record the new image version
         run: |
-          file=deploy/k8s/images/kustomization.yaml
-          sed -i "s|newTag: .*|newTag: ${GITHUB_SHA}|" "$file"
+          file=<< values['versions.file'] >>
+          sed -i "s|<< values['versions.key'] >>.*|<< values['versions.key'] >>${GITHUB_SHA}|" "$file"
           git diff --quiet "$file" && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

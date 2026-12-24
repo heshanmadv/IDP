@@ -12,7 +12,7 @@ const WORKFLOW = '.github/workflows/idp-build.yaml';
 /** A change to these files needs no new image: "paths-ignore" of the build. */
 const NOT_IN_IMAGE = /^(deploy|docs)\/|\.md$/;
 
-/** One file in the registry repository. Argo CD deploys what it says. */
+/** One file in the registry repository. Argo CD or the VM deploys what it says. */
 export interface RegistryEntry {
   name: string;
   repository: string;
@@ -126,7 +126,7 @@ export function readEntry(text: string | undefined): RegistryEntry | undefined {
 }
 
 export function writeEntry(entry: RegistryEntry) {
-  return `# Written by "idp approve". Argo CD deploys the approved commit.\n${stringify(
+  return `# Written by "idp approve". Only the approved commit is deployed.\n${stringify(
     entry,
   )}`;
 }
