@@ -2,7 +2,7 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: registry-ghcr
-  version: 1.0.0
+  version: 1.0.1
   description: Stores images in the GitHub Container Registry.
 appliesWhen: { registry: [ghcr] }
 requires: [github-actions]
@@ -17,7 +17,11 @@ contributes:
       run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
     - name: Publish the image
       if: github.event_name == 'push'
-      run: docker push "$IMAGE"
+      # Uploads the exact image that was scanned.
+      run: |
+        # Not "docker push": it can borrow layers from other repositories, and GHCR then answers "denied".
+        docker save "$IMAGE" -o "$RUNNER_TEMP/image.tar"
+        skopeo copy --retry-times 3 "docker-archive:$RUNNER_TEMP/image.tar" "docker://$IMAGE"
   # Created in each team namespace by scripts/server/create-project-secrets.sh
   kubernetes.imagePullSecrets:
     - name: idp-registry

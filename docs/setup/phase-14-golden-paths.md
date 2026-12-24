@@ -35,6 +35,8 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
 
 1. **GitHub, organization `Adaptive-idp`:** create the private repository `idp-projects`, with a README so that
    the branch `main` exists. Only platform engineers may write to it.
+   Then open the organization's **Settings -> Packages -> Package creation** and check that **Private** is
+   ticked, so that the builds may create image packages.
 2. **GitHub, your settings -> Developer settings:** create two tokens.
 
     | Token | Settings |
@@ -130,6 +132,7 @@ It never recommends a combination that `render` would refuse. Copy the two lines
 | Symptom | Look at |
 |---|---|
 | `team-projects` shows *authentication required* | the fine-grained token, step 6 of the setup |
+| `idp-build`: *denied* in *Publish the image* | the log says *Mounted from github/...*: run `idp.sh render` with the newest platform and push; otherwise **Package creation** in step 1 of the setup |
 | `ImagePullBackOff` | the classic token; is the package in the organization? |
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
 | `approve`: *has not passed* | wait until the whole `idp-build` run is green, then try again |
