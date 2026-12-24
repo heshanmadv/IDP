@@ -38,6 +38,10 @@ export function localSource(folder: string, token?: string): ProjectSource {
         return false;
       }
     },
+    async changedFiles(from, to) {
+      const names = git(folder, 'diff', '--name-only', '-z', from, to);
+      return names.split('\0').filter(Boolean);
+    },
     async buildPassed(repository, commit) {
       const url = `https://api.github.com/repos/${repository}/actions/workflows/idp-build.yaml/runs?event=push&head_sha=${commit}`;
       const response = await fetch(url, {

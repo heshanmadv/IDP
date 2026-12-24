@@ -9,6 +9,9 @@ import { NOT_BUILT, parseYaml } from './versions';
 
 const WORKFLOW = '.github/workflows/idp-build.yaml';
 
+/** A change to these files needs no new image: "paths-ignore" of the build. */
+const NOT_IN_IMAGE = /^(deploy|docs)\/|\.md$/;
+
 /** One file in the registry repository. Argo CD deploys what it says. */
 export interface RegistryEntry {
   name: string;
@@ -25,6 +28,8 @@ export interface ProjectSource {
   filesAt(commit: string): Promise<FileMap>;
   /** True when the first commit is part of the history of the second one. */
   isAncestor(commit: string, of: string): Promise<boolean>;
+  /** Paths that differ between two commits. */
+  changedFiles(from: string, to: string): Promise<string[]>;
   /** True when the workflow passed for this commit after a push. */
   buildPassed(repository: string, commit: string): Promise<boolean>;
 }
@@ -92,6 +97,15 @@ async function checkBuilds(
     } else if (!(await source.isAncestor(version, commit))) {
       problems.push(`image version ${short} is not a commit of this project`);
     } else {
+      // Otherwise new settings would be deployed together with old code.
+      const newer = (await source.changedFiles(version, commit)).filter(
+        path => !NOT_IN_IMAGE.test(path),
+      );
+      if (newer.length) {
+        problems.push(
+          `the images are older than the code (${newer[0]} changed after ${short}): wait until idp-build is green, then approve again`,
+        );
+      }
       const workflow = (await source.filesAt(version)).get(WORKFLOW);
       if (!expected || !workflow || !sameText(workflow, expected.content)) {
         problems.push(

@@ -417,6 +417,7 @@ describe('approve', () => {
   const source = (changes: Partial<ProjectSource> = {}): ProjectSource => ({
     filesAt: async commit => (commit === HEAD ? built : project),
     isAncestor: async () => true,
+    changedFiles: async () => [VERSIONS],
     buildPassed: async () => true,
     ...changes,
   });
@@ -457,6 +458,19 @@ describe('approve', () => {
     expect(await reasons({ isAncestor: async () => false })).toContain(
       'not a commit of this project',
     );
+  });
+
+  it('refuses images that are older than the code', async () => {
+    const changed = (...files: string[]) =>
+      reasons({ changedFiles: async () => files });
+    expect(await changed(VERSIONS, 'pom.xml')).toContain('older than the code');
+    expect(await changed(VERSIONS, 'docs/index.md', 'README.md')).toBe('');
+    // The same files that start no build.
+    expect(parse(project.get(WORKFLOW)!).on.push['paths-ignore']).toEqual([
+      'deploy/**',
+      'docs/**',
+      '**.md',
+    ]);
   });
 
   it('refuses an image that was built without the scan', async () => {

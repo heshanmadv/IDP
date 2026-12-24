@@ -83,7 +83,8 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
    ```bash
    git remote add origin https://github.com/Adaptive-idp/online-orders.git && git push -u origin main
    ```
-4. **GitHub:** wait until `idp-build` is green. It then commits the new image version.
+4. **GitHub:** wait until all jobs of `idp-build` are green. The last one, `record-version`, commits the new
+   image version. Approving earlier is refused.
 5. **Laptop:** approve it. Type the fine-grained token when asked; it is not shown or stored.
    ```bash
    cd ~/projects && git clone https://github.com/Adaptive-idp/idp-projects.git
@@ -250,4 +251,5 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
+| `approve`: *images are older than the code* | `idp-build` is still running or failed: open **Actions** of the project |
 | `approve`: *has not passed* | wait until the whole `idp-build` run is green, then try again |
