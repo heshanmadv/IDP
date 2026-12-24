@@ -11,6 +11,7 @@ export {
   type PlannedFile,
 } from './plan';
 export { checkProject } from './check';
+export { createPasswords, passwordFile } from './secrets';
 export {
   recommend,
   describeRecommendation,

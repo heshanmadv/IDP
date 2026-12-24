@@ -236,7 +236,7 @@ a golden path, the developer changes the options, and the platform creates the p
 |---|---|---|
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
-| A2 (`idp recommend` ready; monitoring ready, not deployed yet) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
+| A2 (`idp recommend` and monitoring ready; database code ready, not deployed yet) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
@@ -320,5 +320,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A2: move `online-orders` to full monitoring with the
-[golden path guide](setup/phase-14-golden-paths.md#change-an-existing-project), then add Sealed Secrets and PostgreSQL.
+Phase 14, milestone A2: give `payments` a database with the
+[golden path guide](setup/phase-14-golden-paths.md#database-a2), then build the second golden path (Java monolith on a VM).

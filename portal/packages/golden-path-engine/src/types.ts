@@ -39,7 +39,7 @@ export interface ScoreWorkload {
       [key: string]: unknown;
     }
   >;
-  resources?: Record<string, unknown>;
+  resources?: Record<string, { type: string; [key: string]: unknown }>;
 }
 
 export interface GoldenPath {
@@ -66,7 +66,7 @@ export interface Module {
   files?: {
     template: string;
     path: string;
-    forEach?: 'service' | 'environment';
+    forEach?: 'service' | 'database' | 'environment';
     mode?: FileMode;
   }[];
 }
@@ -94,6 +94,8 @@ export interface Platform {
   modules: Map<string, Module>;
   standards: Standards;
   templates: FileMap;
+  /** Public certificate that encrypts passwords for the cluster. */
+  sealCertificate?: string;
   scoreSchema: object;
   projectSchema: object;
 }
@@ -109,6 +111,8 @@ export interface ResolvedService {
   /** Commit that the image was built from, or "not-built-yet". */
   version: string;
   variables: { name: string; value: string }[];
+  /** True when the Score file asks for a database. */
+  database: boolean;
   resources: {
     requests: Record<string, string>;
     limits: Record<string, string>;

@@ -20,6 +20,10 @@ export function render(
       let contexts: object[] = [resolved];
       if (file.forEach === 'service') {
         contexts = resolved.services.map(service => ({ ...resolved, service }));
+      } else if (file.forEach === 'database') {
+        contexts = resolved.services
+          .filter(service => service.database)
+          .map(service => ({ ...resolved, service }));
       } else if (file.forEach === 'environment') {
         contexts = resolved.environments.map(environment => ({
           ...resolved,

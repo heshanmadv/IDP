@@ -3,6 +3,7 @@ import { IdpError } from './errors';
 import { sameText } from './lock';
 import { render } from './render';
 import { resolveProject } from './resolve';
+import { checkPasswords } from './secrets';
 import { FileMap, GeneratedFile, Platform, ResolvedProject } from './types';
 import { parseYaml, readVersions } from './versions';
 
@@ -38,6 +39,7 @@ export function checkProject(files: FileMap, platform: Platform): string[] {
   }
   if (resolved.requirements.target === 'kubernetes') {
     problems.push(...checkKubernetes(files, resolved, platform));
+    problems.push(...checkPasswords(resolved, files));
   }
   return problems;
 }

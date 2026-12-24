@@ -6,7 +6,7 @@ metadata:
   owner: team-orders
   system: online-shop
 requirements: { language: java, architecture: microservices, target: kubernetes }
-goldenPath: java-microservices-kubernetes@1.1.0
-options: { registry: ghcr, monitoring: full }
+goldenPath: java-microservices-kubernetes@1.2.0
+options: { registry: ghcr, monitoring: full, database: postgres }
 services: [orders, payments]
 environments: [dev]

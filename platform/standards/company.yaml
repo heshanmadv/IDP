@@ -14,6 +14,7 @@ settings:
   javaVersion: { default: 21, allowed: [21, 25] }
   springBootVersion: { default: 4.2.1, allowed: [4.2.1] }
   javaBasePackage: { default: com.example }
+  postgresVersion: { default: 17, allowed: [17] }
 
 # Images that a project may run but does not build itself.
 allowedImages: []

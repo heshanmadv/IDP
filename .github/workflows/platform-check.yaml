@@ -1,6 +1,7 @@
 name: Platform check
 
-# Tests the golden path engine, then builds the example project that it creates.
+# Tests the golden path engine, then builds the example project that it creates
+# and deploys it to a small cluster inside the job.
 # Actions are pinned to full commit ids: a version tag can be moved to other code.
 on:
   push:
@@ -8,6 +9,7 @@ on:
     paths: &paths
       - 'platform/**'
       - 'portal/packages/golden-path-engine/**'
+      - 'deploy/argocd/apps/sealed-secrets.yaml'
       - '.github/workflows/platform-check.yaml'
   pull_request:
     paths: *paths
@@ -37,6 +39,8 @@ jobs:
         run: |
           cp -r platform/examples/online-orders/input /tmp/online-orders
           ./scripts/idp.sh render /tmp/online-orders
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out /tmp/test.pem -days 1 -subj /CN=test
+          ./scripts/idp.sh secrets /tmp/online-orders --certificate /tmp/test.pem
           ./scripts/idp.sh check /tmp/online-orders
           kubectl kustomize /tmp/online-orders/deploy/k8s/env/dev > /dev/null
       - name: Check the alert rules with Prometheus' own tool
@@ -59,18 +63,6 @@ jobs:
       - name: Test and build the example service
         working-directory: platform/examples/online-orders/expected
         run: docker build -t example -f services/${{ matrix.service }}/Dockerfile .
-      - name: Start it as in the cluster
-        run: |
-          docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL --memory 512m --cpus 0.5 example
-          for i in $(seq 36); do
-            docker exec app wget -qO- "http://127.0.0.1:$PORT/actuator/health/readiness" && ready=yes && break
-            sleep 5
-          done
-          [ -n "${ready:-}" ] || { docker logs app; exit 1; }
-          docker exec app wget -qO- "http://127.0.0.1:$PORT/actuator/prometheus" > "$RUNNER_TEMP/metrics.txt"
-          grep -m1 '^http_server_requests_seconds_bucket' "$RUNNER_TEMP/metrics.txt"
-        env:
-          PORT: ${{ matrix.service == 'orders' && '8080' || '8081' }}
       - name: Scan the image
         # v0.35.0, with Trivy v0.69.3
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
@@ -99,3 +91,86 @@ jobs:
         env:
           IMAGE: localhost:5000/example:test
           WORKFLOW: platform/examples/online-orders/expected/.github/workflows/idp-build.yaml
+
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PROJECT: /tmp/online-orders
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the engine
+        working-directory: portal
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Create a cluster with Sealed Secrets, as Argo CD installs it
+        run: |
+          kind create cluster --wait 2m
+          app=deploy/argocd/apps/sealed-secrets.yaml
+          yq '.spec.source.helm.valuesObject' "$app" > /tmp/values.yaml
+          helm install sealed-secrets sealed-secrets -n kube-system -f /tmp/values.yaml --wait --timeout 3m \
+            --repo "$(yq .spec.source.repoURL "$app")" --version "$(yq .spec.source.targetRevision "$app")"
+      - name: Create the project with passwords for this cluster
+        run: |
+          cp -r platform/examples/online-orders/input "$PROJECT"
+          ./scripts/idp.sh render "$PROJECT"
+          for i in $(seq 30); do
+            kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active \
+              -o jsonpath='{.items[0].data.tls\.crt}' 2> /dev/null | base64 -d > /tmp/cluster.pem || true
+            [ -s /tmp/cluster.pem ] && break
+            sleep 2
+          done
+          ./scripts/idp.sh secrets "$PROJECT" --certificate /tmp/cluster.pem
+          ./scripts/idp.sh check "$PROJECT"
+          # A table, to prove that the service may change its own database.
+          mkdir -p "$PROJECT/services/payments/src/main/resources/db/migration"
+          echo 'CREATE TABLE payment (id bigserial PRIMARY KEY, amount numeric(12,2) NOT NULL);' \
+            > "$PROJECT/services/payments/src/main/resources/db/migration/V1__create_payment.sql"
+      - name: Build the images
+        working-directory: /tmp/online-orders
+        run: |
+          for service in orders payments; do
+            image="ghcr.io/adaptive-idp/online-orders-$service:not-built-yet"
+            docker build -q -t "$image" -f "services/$service/Dockerfile" .
+            kind load docker-image "$image"
+          done
+      - name: Deploy it
+        run: |
+          kubectl create namespace team-orders
+          # Prometheus is not installed here.
+          kubectl kustomize "$PROJECT/deploy/k8s/env/dev" |
+            yq 'select(.kind != "ServiceMonitor" and .kind != "PrometheusRule")' |
+            kubectl apply -n team-orders -f -
+          kubectl -n team-orders rollout status statefulset/online-orders-payments-db --timeout 3m
+          kubectl -n team-orders rollout status deployment/online-orders-orders --timeout 4m
+          kubectl -n team-orders rollout status deployment/online-orders-payments --timeout 4m
+      - name: Check the database, health and metrics
+        run: |
+          k() { kubectl -n team-orders "$@"; }
+          sql() { k exec online-orders-payments-db-0 -- psql -U postgres -d app -tAc "$1"; }
+          [ "$(sql "select tableowner from pg_tables where tablename = 'payment'")" = app ]
+          [ "$(sql "select rolsuper from pg_roles where rolname = 'app'")" = f ]
+          k exec deploy/online-orders-payments -- wget -qO- http://127.0.0.1:8081/actuator/health | grep '"status":"UP"'
+          k exec deploy/online-orders-orders -- wget -qO- http://127.0.0.1:8080/actuator/health | grep '"status":"UP"'
+          k exec deploy/online-orders-orders -- wget -qO- http://127.0.0.1:8080/actuator/prometheus > /tmp/metrics.txt
+          grep -m1 '^http_server_requests_seconds_bucket' /tmp/metrics.txt
+          # The data must still be there after a restart.
+          k delete pod online-orders-payments-db-0
+          k rollout status statefulset/online-orders-payments-db --timeout 3m
+          [ "$(sql "select count(*) from flyway_schema_history")" = 1 ]
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl -n team-orders get pods,sealedsecrets
+          kubectl -n team-orders get events --sort-by=.lastTimestamp | tail -30
+          for pod in $(kubectl -n team-orders get pods -o name); do
+            echo "== $pod"
+            kubectl -n team-orders logs "$pod" --tail 40 || true
+          done

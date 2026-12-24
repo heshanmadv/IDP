@@ -20,4 +20,21 @@ spec:
 <% if project.system %>
   system: << project.system >>
 <% endif %>
+<% if s.database %>
+  dependsOn: [resource:<< s.fullName >>-db]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: << s.fullName >>-db
+  description: PostgreSQL database of << s.fullName >>
+  annotations:
+    backstage.io/kubernetes-id: << s.fullName >>-db
+spec:
+  type: database
+  owner: << project.owner >>
+<% if project.system %>
+  system: << project.system >>
+<% endif %>
+<% endif %>
 <% endfor %>

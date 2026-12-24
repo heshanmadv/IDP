@@ -19,4 +19,14 @@ spec:
           labels: { severity: critical, team: << project.owner >>, project: << project.name >>, service: << s.name >> }
           annotations:
             summary: << s.fullName >> has no available pod.
+<% if s.database %>
+        - alert: DatabaseDown
+          expr: >-
+            kube_statefulset_status_replicas_ready{namespace="<< project.owner >>",statefulset="<< s.fullName >>-db"} == 0
+            or absent(kube_statefulset_status_replicas_ready{namespace="<< project.owner >>",statefulset="<< s.fullName >>-db"})
+          for: 3m
+          labels: { severity: critical, team: << project.owner >>, project: << project.name >>, service: << s.name >> }
+          annotations:
+            summary: The database of << s.fullName >> is not ready.
+<% endif %>
 <% endfor %>

@@ -2,7 +2,7 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: monitoring
-  version: 1.0.0
+  version: 1.1.0
   description: Prometheus collects the metrics of each service, and an alert fires when a service is down.
 appliesWhen: { monitoring: [basic, full] }
 requires: [target-kubernetes, spring-boot]

@@ -14,6 +14,8 @@ import { NOT_BUILT, readVersions } from './versions';
 
 /** Longest name that Kubernetes accepts for a Service. */
 const MAX_NAME = 63;
+/** A StatefulSet adds a hash to its name, and the result must fit in a label. */
+const MAX_DATABASE_NAME = 52;
 
 const JAVA_WORDS = new Set(
   (
@@ -141,6 +143,11 @@ export function resolveProject(
       problems.push(...error.problems);
     }
   }
+  if (options.database === 'postgres' && !services.some(s => s.database)) {
+    problems.push(
+      'idp.yaml: options.database is "postgres", but no service asks for it. Add this to its file in score/: resources: { db: { type: postgres } }',
+    );
+  }
   for (const path of files.keys()) {
     const name = /^score\/([^/]+)\.ya?ml$/.exec(path)?.[1];
     if (name && !project.services.includes(name)) {
@@ -173,6 +180,7 @@ function resolveService(
   platform: Platform,
   base: {
     project: { name: string };
+    options: Record<string, string>;
     settings: Record<string, string | number>;
   },
   values: Record<string, string>,
@@ -202,8 +210,30 @@ function resolveService(
   if (containers.length !== 1) {
     problems.push(`${path}: exactly one container is supported`);
   }
-  if (Object.keys(score.resources ?? {}).length) {
-    problems.push(`${path}: "resources" (databases, ...) is not supported yet`);
+  const resources = Object.entries(score.resources ?? {});
+  for (const [key, { type, ...rest }] of resources) {
+    const more = Object.keys(rest);
+    if (type !== 'postgres') {
+      problems.push(
+        `${path}: resource "${key}" of type "${type}" is not supported yet, only postgres`,
+      );
+    } else if (more.length) {
+      problems.push(
+        `${path}: "${more[0]}" of resource "${key}" is not supported yet`,
+      );
+    } else if (base.options.database !== 'postgres') {
+      problems.push(
+        `${path}: asks for a database. Set "database: postgres" in the options of idp.yaml`,
+      );
+    }
+  }
+  if (resources.length > 1) {
+    problems.push(`${path}: only one database per service is supported`);
+  }
+  if (resources.length && `${fullName}-db`.length > MAX_DATABASE_NAME) {
+    problems.push(
+      `${path}: "${fullName}-db" is too long for a database, at most ${MAX_DATABASE_NAME} characters`,
+    );
   }
   const container = containers[0];
   for (const key of Object.keys(container)) {
@@ -238,6 +268,7 @@ function resolveService(
       name: n,
       value,
     })),
+    database: resources.length > 0,
     resources: {
       requests: {
         cpu: '50m',

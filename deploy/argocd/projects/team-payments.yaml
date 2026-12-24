@@ -10,7 +10,7 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: team-payments
   clusterResourceWhitelist: [] # nothing outside the namespace
-  # No Secret: passwords do not belong in Git (Sealed Secrets come in A2).
+  # No Secret: a password may be in Git only as a SealedSecret.
   namespaceResourceWhitelist:
     - { group: '', kind: ConfigMap }
     - { group: '', kind: PersistentVolumeClaim }
@@ -20,6 +20,7 @@ spec:
     - { group: autoscaling, kind: HorizontalPodAutoscaler }
     - { group: batch, kind: CronJob }
     - { group: batch, kind: Job }
+    - { group: bitnami.com, kind: SealedSecret }
     - { group: monitoring.coreos.com, kind: PrometheusRule }
     - { group: monitoring.coreos.com, kind: ServiceMonitor }
     - { group: policy, kind: PodDisruptionBudget }

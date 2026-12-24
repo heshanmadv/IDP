@@ -54,4 +54,29 @@
     </dependency>
 <% endfor %>
   </dependencies>
+<% if slots['maven.databaseDependencies'] | length %>
+
+  <!-- Only services with a database get these: they have the file below. -->
+  <profiles>
+    <profile>
+      <id>database</id>
+      <activation>
+        <file>
+          <exists>${basedir}/src/test/resources/idp-test-database.properties</exists>
+        </file>
+      </activation>
+      <dependencies>
+<% for d in slots['maven.databaseDependencies'] %>
+        <dependency>
+          <groupId><< d.groupId >></groupId>
+          <artifactId><< d.artifactId >></artifactId>
+<% if d.scope is defined %>
+          <scope><< d.scope >></scope>
+<% endif %>
+        </dependency>
+<% endfor %>
+      </dependencies>
+    </profile>
+  </profiles>
+<% endif %>
 </project>

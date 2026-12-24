@@ -1,0 +1,29 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: postgres
+  version: 1.0.0
+  description: A PostgreSQL database for each service that asks for one in its Score file.
+appliesWhen: { database: [postgres] }
+requires: [target-kubernetes, spring-boot]
+contributes:
+  kubernetes.resources: [../database]
+  maven.databaseDependencies:
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-jdbc }
+    # Runs the SQL files in src/main/resources/db/migration when the service starts.
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-flyway }
+    - { groupId: org.flywaydb, artifactId: flyway-database-postgresql, scope: runtime }
+    - { groupId: org.postgresql, artifactId: postgresql, scope: runtime }
+    - { groupId: com.h2database, artifactId: h2, scope: test }
+  spring.databaseProperties:
+    # Exists only in tests. In the cluster, the address comes from environment variables.
+    spring.config.import: 'optional:classpath:idp-test-database.properties'
+    # The database may start later than the service.
+    spring.flyway.connect-retries: '5'
+    spring.datasource.hikari.maximum-pool-size: '5'
+files:
+  # Protected: the image was not scanned by the project's build, so teams must not change it.
+  - { template: kustomization.yaml, path: deploy/k8s/database/kustomization.yaml, mode: protected }
+  - { template: server.yaml, path: 'deploy/k8s/database/<< service.name >>.yaml', forEach: database, mode: protected }
+  # Also tells the parent pom.xml that this service needs the database libraries.
+  - { template: idp-test-database.properties, path: 'services/<< service.name >>/src/test/resources/idp-test-database.properties', forEach: database, mode: protected }

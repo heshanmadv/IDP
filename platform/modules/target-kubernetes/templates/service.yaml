@@ -31,8 +31,18 @@ spec:
           image: << service.image >>
           ports:
             - { name: http, containerPort: << service.targetPort >> }
-<% if service.variables | length %>
+<% if service.variables | length or service.database %>
           env:
+<% endif %>
+<% if service.database %>
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://<< service.fullName >>-db:5432/app
+            - name: SPRING_DATASOURCE_USERNAME
+              value: app
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: { secretKeyRef: { name: << service.fullName >>-db, key: app-password } }
+<% endif %>
+<% if service.variables | length %>
 << service.variables | yaml(12) >>
 <% endif %>
           # Java starts slowly on a small CPU limit: allow up to 3 minutes.

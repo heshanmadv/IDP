@@ -93,6 +93,7 @@ export function loadPlatform(files: FileMap, commit: string): Platform {
     modules,
     standards,
     templates,
+    sealCertificate: files.get('cluster/sealed-secrets.pem'),
     scoreSchema: schema('score-v1b1'),
     projectSchema: schema('project'),
   };

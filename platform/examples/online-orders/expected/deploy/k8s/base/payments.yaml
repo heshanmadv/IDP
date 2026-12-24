@@ -29,6 +29,13 @@ spec:
           image: ghcr.io/adaptive-idp/online-orders-payments
           ports:
             - { name: http, containerPort: 8081 }
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://online-orders-payments-db:5432/app
+            - name: SPRING_DATASOURCE_USERNAME
+              value: app
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: { secretKeyRef: { name: online-orders-payments-db, key: app-password } }
           # Java starts slowly on a small CPU limit: allow up to 3 minutes.
           startupProbe:
             httpGet: { path: /actuator/health/liveness, port: http }

@@ -378,11 +378,20 @@ Build in this order, one at a time:
 | # | Add | Proof |
 |---|---|---|
 | 1 ✅ | Matcher and `idp recommend` | Correct path and reason for each example |
-| 2 (code ready) | `monitoring` modules: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
-| 3 | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
+| 2 ✅ | `monitoring` modules: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
+| 3 (code ready) | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
 | 4 | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
 | 5 | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |
 | 6 | `consul` module, last | Two services find each other through Consul |
+
+### Database decisions
+
+- **One PostgreSQL per service that asks for one**, not one per project: services stay independent, and adding one later
+  needs no change to a running database.
+- **The engine encrypts passwords itself**, in the public Sealed Secrets format. The portal can use the same code in A3, and
+  no extra tool is needed. `render` stays repeatable, because passwords are created by a separate command.
+- **GitHub deploys the example to a small cluster** in `platform-check`, so the database, passwords and health checks are
+  tested before a team uses a new version.
 
 ### Monitoring levels
 

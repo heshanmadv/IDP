@@ -2,12 +2,14 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: spring-boot
-  version: 1.1.0
+  version: 1.2.0
   description: Maven project with one Spring Boot application per service.
 slots:
   maven.dependencies: list # { groupId, artifactId, scope? }
+  maven.databaseDependencies: list # only for services with a database
   maven.boms: list # { groupId, artifactId, version }
   spring.properties: map
+  spring.databaseProperties: map # only for services with a database
   spring.endpoints: list # addresses below /actuator that may be called
 contributes:
   maven.dependencies:

@@ -26,3 +26,11 @@ spec:
           labels: { severity: critical, team: team-orders, project: online-orders, service: payments }
           annotations:
             summary: online-orders-payments has no available pod.
+        - alert: DatabaseDown
+          expr: >-
+            kube_statefulset_status_replicas_ready{namespace="team-orders",statefulset="online-orders-payments-db"} == 0
+            or absent(kube_statefulset_status_replicas_ready{namespace="team-orders",statefulset="online-orders-payments-db"})
+          for: 3m
+          labels: { severity: critical, team: team-orders, project: online-orders, service: payments }
+          annotations:
+            summary: The database of online-orders-payments is not ready.

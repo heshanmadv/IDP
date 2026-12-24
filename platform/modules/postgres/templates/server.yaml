@@ -1,0 +1,113 @@
+# Generated and protected by the IDP. The database of << service.fullName >>.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: << service.fullName >>-db-setup
+  labels:
+    app.kubernetes.io/name: << service.fullName >>-db
+    app.kubernetes.io/part-of: << project.name >>
+    app.kubernetes.io/managed-by: idp
+    backstage.io/kubernetes-id: << service.fullName >>-db
+data:
+  # Runs once, when the database is empty. The service gets its own user without admin rights.
+  create-user.sh: |
+    #!/bin/sh
+    set -eu
+    echo "CREATE ROLE app LOGIN PASSWORD :'password'; ALTER DATABASE app OWNER TO app;" |
+      psql -v ON_ERROR_STOP=1 -v password="$APP_PASSWORD" -U postgres -d app
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: << service.fullName >>-db
+  labels: &labels
+    app.kubernetes.io/name: << service.fullName >>-db
+    app.kubernetes.io/part-of: << project.name >>
+    app.kubernetes.io/managed-by: idp
+    backstage.io/kubernetes-id: << service.fullName >>-db
+spec:
+  serviceName: << service.fullName >>-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: << service.fullName >>-db
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:<< settings.postgresVersion >>-alpine
+          args: [-c, shared_buffers=64MB, -c, max_connections=50]
+          ports:
+            - { name: pg, containerPort: 5432 }
+          env:
+            # a sub-folder, because the volume root is not empty on some provisioners
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_DB, value: app }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: << service.fullName >>-db, key: admin-password } }
+            - name: APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: << service.fullName >>-db, key: app-password } }
+          # With an address: during the first setup PostgreSQL answers only on its local socket.
+          startupProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            timeoutSeconds: 5
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: setup, mountPath: /docker-entrypoint-initdb.d }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: setup
+          configMap: { name: << service.fullName >>-db-setup, defaultMode: 0555 }
+        - { name: run, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+  # The volume stays when the project is removed, so data is never lost by a mistake in Git.
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        volumeMode: Filesystem
+        resources:
+          requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: << service.fullName >>-db
+  labels:
+    app.kubernetes.io/name: << service.fullName >>-db
+    app.kubernetes.io/part-of: << project.name >>
+    app.kubernetes.io/managed-by: idp
+    backstage.io/kubernetes-id: << service.fullName >>-db
+spec:
+  selector:
+    app.kubernetes.io/name: << service.fullName >>-db
+  ports:
+    - { name: pg, port: 5432, targetPort: pg }

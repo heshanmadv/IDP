@@ -1,9 +1,16 @@
+import {
+  constants,
+  createDecipheriv,
+  generateKeyPairSync,
+  privateDecrypt,
+} from 'crypto';
 import path from 'path';
 import { parse } from 'yaml';
 import {
   approve,
   checkProject,
   createLock,
+  createPasswords,
   FileMap,
   IdpError,
   loadPlatform,
@@ -19,8 +26,23 @@ import {
 
 const root = path.resolve(__dirname, '../../../../platform');
 const platformFiles = readFolder(root);
+const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+platformFiles.set('cluster/sealed-secrets.pem', publicKey);
 const platform = loadPlatform(platformFiles, 'test');
-const input = readFolder(path.join(root, 'examples/online-orders/input'));
+
+const PASSWORD = 'deploy/k8s/database/payments-password.yaml';
+const example = readFolder(path.join(root, 'examples/online-orders/input'));
+const passwords = createPasswords(
+  resolveProject(example, platform),
+  example,
+  platform,
+);
+/** The example after "idp secrets". */
+const input: FileMap = new Map([...example, ...passwords]);
 
 const BUILT = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -107,8 +129,9 @@ describe('wrong input is refused with a clear message', () => {
     ['idp.yaml', 'name: online-orders', 'name: Online_Orders', 'metadata.name'],
     ['idp.yaml', 'target: kubernetes', 'target: vm', 'you asked for "vm"'],
     ['idp.yaml', 'registry: ghcr', 'registry: jfrog', 'not offered'],
-    ['idp.yaml', 'registry: ghcr', 'database: mysql', 'no option "database"'],
-    ['idp.yaml', '@1.1.0', '@1.0.0', 'now version 1.1.0'],
+    ['idp.yaml', 'registry: ghcr', 'cache: redis', 'no option "cache"'],
+    ['idp.yaml', 'database: postgres', 'database: none', 'asks for a database'],
+    ['idp.yaml', '@1.2.0', '@1.1.0', 'now version 1.2.0'],
     ['idp.yaml', 'java-micro', 'go-micro', 'unknown golden path'],
     ['idp.yaml', '[orders, payments]', '[orders]', 'not in the services'],
     ['idp.yaml', 'payments]', 'payments, new]', 'new.yaml: file is missing'],
@@ -123,8 +146,20 @@ describe('wrong input is refused with a clear message', () => {
     [
       'score/orders.yaml',
       'containers:',
-      'resources: { db: { type: postgres } }\ncontainers:',
-      'not supported yet',
+      'resources: { db: { type: redis } }\ncontainers:',
+      '"redis" is not supported yet',
+    ],
+    [
+      'score/payments.yaml',
+      'type: postgres',
+      'type: postgres, class: large',
+      '"class" of resource "db" is not supported yet',
+    ],
+    [
+      'score/payments.yaml',
+      '  db: { type: postgres }',
+      '  {}',
+      'no service asks for it',
     ],
   ])('%s: %s -> %s', (file, from, to, message) => {
     const changed = edit(input, file, from, to);
@@ -203,9 +238,7 @@ describe('updates', () => {
     );
     files.set(
       'score/stock.yaml',
-      input
-        .get('score/payments.yaml')!
-        .replace('name: payments', 'name: stock'),
+      input.get('score/orders.yaml')!.replace('name: orders', 'name: stock'),
     );
     const result = create(files);
     expect(
@@ -217,7 +250,12 @@ describe('updates', () => {
   });
 
   it('removes the unedited files of a removed service, but not its code', () => {
-    const files = edit(project, 'idp.yaml', '[orders, payments]', '[orders]');
+    const files = edit(
+      edit(project, 'idp.yaml', '[orders, payments]', '[orders]'),
+      'idp.yaml',
+      'database: postgres',
+      'database: none',
+    );
     files.delete('score/payments.yaml');
     const result = create(files);
     expect(result.has('deploy/k8s/base/payments.yaml')).toBe(false);
@@ -330,7 +368,9 @@ describe('monitoring', () => {
     ]);
     expect(files.get('pom.xml')).toContain('micrometer-registry-prometheus');
     expect(files.get(SETTINGS)).toContain('include=health,prometheus\n');
-    expect(files.get(`${FOLDER}alerts.yaml`)!.split('alert:')).toHaveLength(3);
+    expect(
+      files.get(`${FOLDER}alerts.yaml`)!.split('ServiceDown'),
+    ).toHaveLength(3);
   });
 
   it('adds a dashboard that is valid JSON for "full"', () => {
@@ -462,5 +502,117 @@ describe('platform data', () => {
     expect(
       problems(() => loadPlatform(edit(platformFiles, file, from, to), 'x')),
     ).toContain(message);
+  });
+});
+
+describe('database', () => {
+  /** What the controller in the cluster does. */
+  function unseal(sealed: string, label: string) {
+    const data = Buffer.from(sealed, 'base64');
+    const end = 2 + data.readUInt16BE(0);
+    const key = privateDecrypt(
+      {
+        key: privateKey,
+        padding: constants.RSA_PKCS1_OAEP_PADDING,
+        oaepHash: 'sha256',
+        oaepLabel: Buffer.from(label),
+      },
+      data.subarray(2, end),
+    );
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.alloc(12));
+    decipher.setAuthTag(data.subarray(-16));
+    return `${decipher.update(data.subarray(end, -16))}${decipher.final()}`;
+  }
+
+  it('gives only the service that asks for it a database', () => {
+    expect(project.has('deploy/k8s/database/payments.yaml')).toBe(true);
+    expect(project.has('deploy/k8s/database/orders.yaml')).toBe(false);
+    expect(project.get('deploy/k8s/base/payments.yaml')).toContain(
+      'jdbc:postgresql://online-orders-payments-db:5432/app',
+    );
+    expect(project.get(ORDERS)).not.toContain('DATASOURCE');
+  });
+
+  it('creates different passwords that only the cluster can read', () => {
+    const { spec, metadata } = parse(input.get(PASSWORD)!);
+    expect(metadata.namespace).toBe('team-orders');
+    const label = 'team-orders/online-orders-payments-db';
+    const [admin, app] = ['admin-password', 'app-password'].map(key =>
+      unseal(spec.encryptedData[key], label),
+    );
+    expect(admin).toMatch(/^[\w-]{32}$/);
+    expect(app).toMatch(/^[\w-]{32}$/);
+    expect(app).not.toBe(admin);
+    // Copied to another team, the file is useless.
+    expect(() =>
+      unseal(spec.encryptedData['app-password'], 'team-payments/x'),
+    ).toThrow();
+  });
+
+  it('never replaces an existing password', () => {
+    const resolved = resolveProject(input, platform);
+    expect(createPasswords(resolved, input, platform).size).toBe(0);
+  });
+
+  it('says what to do when the certificate is missing', () => {
+    const files = new Map(platformFiles);
+    files.delete('cluster/sealed-secrets.pem');
+    const without = loadPlatform(files, 'test');
+    expect(
+      problems(() =>
+        createPasswords(resolveProject(example, without), example, without),
+      ),
+    ).toContain('get-seal-certificate.sh');
+  });
+
+  it.each([
+    ['a missing file', (f: FileMap) => f.delete(PASSWORD), 'is missing'],
+    [
+      'a readable password',
+      (f: FileMap) => f.set(PASSWORD, 'kind: Secret\nstringData: { a: b }\n'),
+      'not a password file',
+    ],
+    [
+      'something added to it',
+      (f: FileMap) =>
+        f.set(PASSWORD, `${f.get(PASSWORD)}---\nkind: Deployment\n`),
+      'not a password file',
+    ],
+    [
+      'another name',
+      (f: FileMap) =>
+        f.set(PASSWORD, f.get(PASSWORD)!.replace('payments-db', 'x-db')),
+      'not a password file',
+    ],
+    [
+      'another database image',
+      (f: FileMap) =>
+        f.set(
+          'deploy/k8s/database/payments.yaml',
+          f
+            .get('deploy/k8s/database/payments.yaml')!
+            .replace('postgres:17', 'evil:17'),
+        ),
+      'protected file was changed',
+    ],
+  ])('check refuses %s', (_, change, message) => {
+    const files = new Map(project);
+    change(files);
+    expect(checkProject(files, platform).join('\n')).toContain(message);
+  });
+
+  it('removes everything except the password when it is switched off', () => {
+    const files = create(
+      edit(
+        edit(project, 'idp.yaml', 'database: postgres', 'database: none'),
+        'score/payments.yaml',
+        '  db: { type: postgres }',
+        '  {}',
+      ),
+    );
+    const left = [...files.keys()].filter(name => name.includes('database'));
+    expect(left).toEqual([PASSWORD]);
+    expect(files.get('pom.xml')).not.toContain('postgresql');
+    expect(checkProject(files, platform)).toEqual([]);
   });
 });

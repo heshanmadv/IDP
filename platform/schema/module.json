@@ -38,7 +38,7 @@
         "properties": {
           "template": { "type": "string" },
           "path": { "type": "string" },
-          "forEach": { "enum": ["service", "environment"] },
+          "forEach": { "description": "database: only services with a database.", "enum": ["service", "database", "environment"] },
           "mode": {
             "description": "normal: updated until a team edits it. protected: teams must not edit it. once: created once, then owned by the team. recorded: written by the build.",
             "enum": ["normal", "protected", "once", "recorded"]

@@ -12,7 +12,8 @@ import { planChanges, planRemovals } from './plan';
 import { describeRecommendation, recommend } from './recommend';
 import { render } from './render';
 import { resolveProject } from './resolve';
-import { ResolvedProject } from './types';
+import { createPasswords, passwordFile } from './secrets';
+import { ResolvedProject, ResolvedService } from './types';
 
 const HELP = `Usage: idp <command> <project folder> [options]
        idp recommend --language <l> --architecture <a> --target <t> [--<option> <value>]
@@ -21,6 +22,8 @@ const HELP = `Usage: idp <command> <project folder> [options]
                --language java --architecture microservices --target kubernetes --registry ghcr
   validate   Check idp.yaml and score/*.yaml, and show what would be created
   render     Create or update the project files. Edited files are kept.
+  secrets    Create encrypted passwords for new databases
+               --certificate <file>  default: platform/cluster/sealed-secrets.pem
   check      Test the project against the company rules
   approve    Check the pushed commit and record it for deployment
                --registry <folder>   clone of the idp-projects repository
@@ -29,6 +32,9 @@ const HELP = `Usage: idp <command> <project folder> [options]
 
   --platform <folder>   default: the platform folder of this repository
 `;
+
+const hasPassword = (folder: string, service: ResolvedService) =>
+  fs.existsSync(path.join(folder, passwordFile(service)));
 
 const print = (text: string) => process.stdout.write(`${text}\n`);
 
@@ -63,6 +69,7 @@ async function run(args: string[], repository: string) {
       platform: { type: 'string' },
       registry: { type: 'string' },
       environment: { type: 'string' },
+      certificate: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -101,6 +108,28 @@ async function run(args: string[], repository: string) {
       writeLock(createLock(resolved, generated, platform)),
     );
     summarize(resolved);
+    if (resolved.services.some(s => s.database && !hasPassword(folder, s))) {
+      print(`\nNow create the database passwords: idp secrets ${folder}`);
+    }
+  } else if (command === 'secrets') {
+    const existing = readFolder(folder);
+    const created = createPasswords(
+      resolveProject(existing, platform),
+      existing,
+      values.certificate
+        ? {
+            ...platform,
+            sealCertificate: fs.readFileSync(values.certificate, 'utf8'),
+          }
+        : platform,
+    );
+    for (const [name, content] of created) {
+      const file = path.join(folder, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content);
+      print(`  create        ${name}`);
+    }
+    if (!created.size) print('Nothing to do: no database needs a password.');
   } else if (command === 'check') {
     const problems = checkProject(readFolder(folder), platform);
     if (problems.length) throw new IdpError(problems);

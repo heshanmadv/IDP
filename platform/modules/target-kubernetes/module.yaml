@@ -2,7 +2,7 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: target-kubernetes
-  version: 1.0.1
+  version: 1.1.0
   description: Kubernetes files (Kustomize) that Argo CD deploys.
 provides: [health-checks]
 conflicts: [target-vm]

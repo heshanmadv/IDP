@@ -1,0 +1,10 @@
+# Generated and protected by the IDP. "idp secrets" creates the password files.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+<% for s in services %>
+<% if s.database %>
+  - << s.name >>.yaml
+  - << s.name >>-password.yaml
+<% endif %>
+<% endfor %>

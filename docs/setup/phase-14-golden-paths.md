@@ -19,6 +19,8 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `portal/packages/golden-path-engine/` | the engine; start it with `scripts/idp.sh` |
 | `deploy/argocd/projects/` | what each team may deploy, and where |
 | `deploy/argocd/apps/team-projects.yaml` | deploys every approved project |
+| `deploy/argocd/apps/sealed-secrets.yaml` | decrypts passwords inside the cluster |
+| `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
 
 ## Commands
@@ -27,6 +29,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `./scripts/idp.sh recommend --language java --architecture microservices --target kubernetes` | finds the golden path for your needs, with reasons; add wishes such as `--registry ghcr` |
 | `./scripts/idp.sh validate <folder>` | checks `idp.yaml` and `score/`, changes nothing |
 | `./scripts/idp.sh render <folder>` | creates or updates the files; keeps files that the team edited |
+| `./scripts/idp.sh secrets <folder>` | creates encrypted passwords for new databases |
 | `./scripts/idp.sh check <folder>` | tests the project against the company rules |
 | `./scripts/idp.sh approve <folder> --registry <folder>` | checks the pushed commit and its build, and records it for deployment |
 
@@ -51,11 +54,11 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
    ```bash
    scp infra/terraform/terraform.tfvars <user>@<server>:~/idp/terraform/
    ```
-4. **Server:** check the free memory. The two example services use up to 1 GiB together.
+4. **Server:** check the free memory. The example uses up to 1.3 GiB, and 2.3 GiB for a short time during an update.
    ```bash
    free -h
    ```
-5. **Server:** give `team-orders` room for two Java services and their updates. The plan must show **one** change.
+5. **Server:** give `team-orders` room for two Java services, a database and updates. The plan must show **one** change.
    ```bash
    cd ~/idp/terraform && terraform apply
    ```
@@ -115,7 +118,7 @@ Own Kubernetes files go in `deploy/k8s/extra/`.
 ## Known limits
 - One environment of a project is deployed, because a team has one namespace. `--environment` chooses it.
 - Everything in the cluster can read the metrics of a service. They contain no customer data.
-- Databases, volumes and placeholders in a Score file are refused, not ignored. Databases come in A2.
+- Volumes and placeholders in a Score file are refused, not ignored. So are databases other than PostgreSQL.
 - An image is trusted because its build passed. Someone who may write to the organization's packages could still
   replace an image. Signed images would close this gap.
 - To remove a project from the cluster, delete its file in `idp-projects`.
@@ -141,6 +144,72 @@ Choose the level in `idp.yaml`, for example `options: { registry: ghcr, monitori
 - The files are in `deploy/k8s/monitoring` and are protected. Add your own alerts (`PrometheusRule`) in `deploy/k8s/extra`.
 - To stop teams from choosing `none`, add `monitoring` to `required` in `platform/standards/company.yaml`.
 - Alerts are visible in Prometheus only. Messages by email or chat come in A6.
+
+## Database (A2)
+A service asks for a database in its Score file, and `idp.yaml` says which kind:
+
+```yaml
+# score/payments.yaml
+resources:
+  db: { type: postgres }
+```
+```yaml
+# idp.yaml
+options: { registry: ghcr, monitoring: full, database: postgres }
+```
+
+- Each of these services gets its **own** small PostgreSQL. Its user `app` has no admin rights.
+- Spring Boot connects by itself. Put SQL files in `src/main/resources/db/migration`, for example
+  `V1__create_payment.sql`; they run once, when the service starts. Never change a file that already ran: add `V2__...`.
+- Tests use a database in memory, so a build needs no PostgreSQL.
+- `idp.sh secrets` writes random passwords into `deploy/k8s/database/<service>-password.yaml`. Only the cluster can
+  decrypt them, so this file belongs in Git. A copy does not work for another team or name.
+
+**Set up once**
+
+1. **Laptop:** push the `IDP` repository and wait about 5 minutes: Argo CD installs `idp-sealed-secrets`.
+2. **Laptop, then server:** steps 3 to 5 of *Set up once*, only for `terraform.tfvars`.
+3. **Laptop:** get the public certificate of the cluster, then commit it.
+   ```bash
+   cd ~/projects/IDP && IDP_SERVER=<user>@<server> bash scripts/get-seal-certificate.sh
+   ```
+   ```bash
+   git add platform/cluster && git commit -m "Add certificate for passwords" && git pull --rebase && git push
+   ```
+
+**Add a database to `payments` of `online-orders`**
+
+1. **Laptop:** change the two files, then create everything.
+   ```bash
+   cd ~/projects/online-orders && git pull
+   ```
+   ```bash
+   sed -i 's/@1.1.0/@1.2.0/; s/monitoring: full }/monitoring: full, database: postgres }/' idp.yaml
+   ```
+   ```bash
+   printf 'resources:\n  db: { type: postgres }\n' >> score/payments.yaml
+   ```
+   ```bash
+   cd ~/projects && ./IDP/scripts/idp.sh render online-orders && ./IDP/scripts/idp.sh secrets online-orders && ./IDP/scripts/idp.sh check online-orders
+   ```
+   ```bash
+   cd online-orders && git add -A && git commit -m "Add database to payments" && git push
+   ```
+2. **GitHub and laptop:** wait for `idp-build`, then approve as before.
+3. **Server:** the database pod must be `1/1 Running`, and the answer must contain `"status":"UP"`.
+   ```bash
+   kubectl get pods -n team-orders
+   ```
+   ```bash
+   kubectl exec -n team-orders deploy/online-orders-payments -- wget -qO- http://127.0.0.1:8081/actuator/health
+   ```
+
+**Limits**
+
+- There are no backups yet. A company should use a managed database, or add backups first.
+- When a project or its database is removed, the data volume stays in the cluster.
+- A new password file does not change the password inside an existing database.
+- A new cluster has a new key: get the certificate again, delete the password files and run `idp.sh secrets`.
 
 ## Change an existing project
 This example moves `online-orders` to golden path 1.1.0 with full monitoring.
@@ -176,6 +245,7 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 |---|---|
 | `team-projects` shows *authentication required* | the fine-grained token, step 6 of the setup |
 | `idp-build`: *denied* in *Publish the image* | the log says *Mounted from github/...*: run `idp.sh render` with the newest platform and push; otherwise **Package creation** in step 1 of the setup |
+| `CreateContainerConfigError` | the password was not decrypted: `kubectl get sealedsecrets -n team-orders` shows the reason |
 | `ImagePullBackOff` | the classic token; is the package in the organization? |
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
