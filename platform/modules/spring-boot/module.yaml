@@ -2,12 +2,13 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: spring-boot
-  version: 1.0.0
+  version: 1.1.0
   description: Maven project with one Spring Boot application per service.
 slots:
   maven.dependencies: list # { groupId, artifactId, scope? }
   maven.boms: list # { groupId, artifactId, version }
   spring.properties: map
+  spring.endpoints: list # addresses below /actuator that may be called
 contributes:
   maven.dependencies:
     - { groupId: org.springframework.boot, artifactId: spring-boot-starter-webmvc }
@@ -15,8 +16,8 @@ contributes:
     - { groupId: org.springframework.boot, artifactId: spring-boot-starter-webmvc-test, scope: test }
   spring.properties:
     server.shutdown: graceful
-    management.endpoints.web.exposure.include: health
     management.endpoint.health.probes.enabled: 'true'
+  spring.endpoints: [health]
 files:
   - { template: pom.xml, path: pom.xml }
   - { template: gitignore, path: .gitignore, mode: once }

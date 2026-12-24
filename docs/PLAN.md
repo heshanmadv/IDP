@@ -235,8 +235,8 @@ a golden path, the developer changes the options, and the platform creates the p
 | Step | Work | Done when |
 |---|---|---|
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
-| A1 (code ready, first deployment open) | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
-| A2 (started: `idp recommend` ready) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
+| A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
+| A2 (`idp recommend` ready; monitoring ready, not deployed yet) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
@@ -313,12 +313,12 @@ Recommendation: choose the cloud the company or university already uses.
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Planned (A3) |
 | 11 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
 | 12 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
-| 13 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Planned (A1, automatic in A3) |
+| 13 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built (automatic in A3) |
 | 14 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
 
 ---
 
 ## 8. Next step
 
-Phase 14, milestone A1: deploy the first created project with the
-[golden path guide](setup/phase-14-golden-paths.md).
+Phase 14, milestone A2: move `online-orders` to full monitoring with the
+[golden path guide](setup/phase-14-golden-paths.md#change-an-existing-project), then add Sealed Secrets and PostgreSQL.

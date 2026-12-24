@@ -7,7 +7,7 @@ metadata:
     github.com/project-slug: Adaptive-idp/online-orders
     backstage.io/techdocs-ref: dir:.
     backstage.io/kubernetes-id: online-orders-orders
-    idp.io/golden-path: java-microservices-kubernetes@1.0.0
+    idp.io/golden-path: java-microservices-kubernetes@1.1.0
   tags: [java, microservices]
 spec:
   type: service
@@ -24,7 +24,7 @@ metadata:
     github.com/project-slug: Adaptive-idp/online-orders
     backstage.io/techdocs-ref: dir:.
     backstage.io/kubernetes-id: online-orders-payments
-    idp.io/golden-path: java-microservices-kubernetes@1.0.0
+    idp.io/golden-path: java-microservices-kubernetes@1.1.0
   tags: [java, microservices]
 spec:
   type: service

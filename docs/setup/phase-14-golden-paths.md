@@ -1,4 +1,4 @@
-# Phase 14 - Golden paths: create the first project (A1)
+# Phase 14 - Golden paths: create and change projects
 
 ## Result
 One command turns `idp.yaml` and one Score file per service into a complete Java project: code with tests,
@@ -114,6 +114,7 @@ Own Kubernetes files go in `deploy/k8s/extra/`.
 
 ## Known limits
 - One environment of a project is deployed, because a team has one namespace. `--environment` chooses it.
+- Everything in the cluster can read the metrics of a service. They contain no customer data.
 - Databases, volumes and placeholders in a Score file are refused, not ignored. Databases come in A2.
 - An image is trusted because its build passed. Someone who may write to the organization's packages could still
   replace an image. Signed images would close this gap.
@@ -128,6 +129,48 @@ Own Kubernetes files go in `deploy/k8s/extra/`.
 
 It never recommends a combination that `render` would refuse. Copy the two lines it prints into `idp.yaml`.
 
+## Monitoring (A2)
+Choose the level in `idp.yaml`, for example `options: { registry: ghcr, monitoring: full }`.
+
+| Level | What the project gets |
+|---|---|
+| `none` | nothing |
+| `basic` (default) | Prometheus reads the metrics every 30 seconds; an alert when a service is down |
+| `full` | basic, plus a Grafana dashboard and alerts for errors, slow answers, memory, restarts and missing metrics |
+
+- The files are in `deploy/k8s/monitoring` and are protected. Add your own alerts (`PrometheusRule`) in `deploy/k8s/extra`.
+- To stop teams from choosing `none`, add `monitoring` to `required` in `platform/standards/company.yaml`.
+- Alerts are visible in Prometheus only. Messages by email or chat come in A6.
+
+## Change an existing project
+This example moves `online-orders` to golden path 1.1.0 with full monitoring.
+
+1. **Laptop:** change the two lines in `idp.yaml`, then update the files.
+   ```bash
+   cd ~/projects/online-orders && git pull
+   ```
+   ```bash
+   sed -i 's/@1.0.0/@1.1.0/; s/{ registry: ghcr }/{ registry: ghcr, monitoring: full }/' idp.yaml
+   ```
+   ```bash
+   cd ~/projects && ./IDP/scripts/idp.sh render online-orders && ./IDP/scripts/idp.sh check online-orders
+   ```
+   ```bash
+   cd online-orders && git add -A && git commit -m "Add full monitoring" && git push
+   ```
+2. **GitHub:** wait until `idp-build` is green.
+3. **Laptop:** approve it again: step 5 of *Create a project*, without `git clone`.
+4. **Laptop:** open the tunnel.
+   ```bash
+   cd ~/projects/IDP && IDP_SERVER=<user>@<server> bash scripts/tunnel.sh
+   ```
+
+    | Address | What you must see |
+    |---|---|
+    | http://localhost:18090/targets | `online-orders` with 2 of 2 `UP` |
+    | http://localhost:18090/alerts | `ServiceDown` and the other alerts, all inactive |
+    | http://localhost:18030 -> Dashboards | **online-orders** with values |
+
 ## Troubleshooting
 | Symptom | Look at |
 |---|---|
@@ -135,4 +178,6 @@ It never recommends a combination that `render` would refuse. Copy the two lines
 | `idp-build`: *denied* in *Publish the image* | the log says *Mounted from github/...*: run `idp.sh render` with the newest platform and push; otherwise **Package creation** in step 1 of the setup |
 | `ImagePullBackOff` | the classic token; is the package in the organization? |
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
+| `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
+| `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | `approve`: *has not passed* | wait until the whole `idp-build` run is green, then try again |

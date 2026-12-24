@@ -6,6 +6,7 @@ metadata: { version: 1.0.0 }
 github: { organization: Adaptive-idp }
 
 # A project without these is refused.
+# Add "monitoring" and no team can choose "monitoring: none" any more.
 required: [image-scan, health-checks]
 
 # A project may change a setting in idp.yaml. "allowed" limits the choice.

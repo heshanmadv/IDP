@@ -105,15 +105,13 @@ kind: Standards
 metadata: { version: 1.0.0 }
 required: [image-scan, health-checks]
 allowed: { javaVersion: [21, 25] }
-options:
-  monitoring: { mayDisable: true }
 rules:
   - id: prod-has-two-copies
     when: { environment: prod }
     require: { minReplicas: 2 }
 ```
 
-`mayDisable` is the company switch. Set it to `false`, and no team can turn monitoring off.
+`required` is also the company switch: add `monitoring`, and no team can turn monitoring off.
 
 **Who wins:** project choice, then golden path default, then engine default. Company rules are checked last and always win.
 
@@ -380,7 +378,7 @@ Build in this order, one at a time:
 | # | Add | Proof |
 |---|---|---|
 | 1 ✅ | Matcher and `idp recommend` | Correct path and reason for each example |
-| 2 | `monitoring` module: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
+| 2 (code ready) | `monitoring` modules: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
 | 3 | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
 | 4 | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
 | 5 | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |

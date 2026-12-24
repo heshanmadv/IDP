@@ -39,6 +39,15 @@ jobs:
           ./scripts/idp.sh render /tmp/online-orders
           ./scripts/idp.sh check /tmp/online-orders
           kubectl kustomize /tmp/online-orders/deploy/k8s/env/dev > /dev/null
+      - name: Check the alert rules with Prometheus' own tool
+        run: |
+          mkdir /tmp/rules
+          for file in alerts more-alerts; do
+            yq .spec "/tmp/online-orders/deploy/k8s/monitoring/$file.yaml" > "/tmp/rules/$file.yml"
+          done
+          # The same version as in the cluster.
+          docker run --rm -v /tmp/rules:/rules --entrypoint promtool prom/prometheus:v3.16.0-distroless \
+            check rules /rules/alerts.yml /rules/more-alerts.yml
 
   example:
     runs-on: ubuntu-latest
@@ -54,11 +63,12 @@ jobs:
         run: |
           docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL --memory 512m --cpus 0.5 example
           for i in $(seq 36); do
-            docker exec app wget -qO- "http://127.0.0.1:$PORT/actuator/health/readiness" && exit 0
+            docker exec app wget -qO- "http://127.0.0.1:$PORT/actuator/health/readiness" && ready=yes && break
             sleep 5
           done
-          docker logs app
-          exit 1
+          [ -n "${ready:-}" ] || { docker logs app; exit 1; }
+          docker exec app wget -qO- "http://127.0.0.1:$PORT/actuator/prometheus" > "$RUNNER_TEMP/metrics.txt"
+          grep -m1 '^http_server_requests_seconds_bucket' "$RUNNER_TEMP/metrics.txt"
         env:
           PORT: ${{ matrix.service == 'orders' && '8080' || '8081' }}
       - name: Scan the image

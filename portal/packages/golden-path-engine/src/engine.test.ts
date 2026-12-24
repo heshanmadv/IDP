@@ -1,4 +1,5 @@
 import path from 'path';
+import { parse } from 'yaml';
 import {
   approve,
   checkProject,
@@ -107,7 +108,7 @@ describe('wrong input is refused with a clear message', () => {
     ['idp.yaml', 'target: kubernetes', 'target: vm', 'you asked for "vm"'],
     ['idp.yaml', 'registry: ghcr', 'registry: jfrog', 'not offered'],
     ['idp.yaml', 'registry: ghcr', 'database: mysql', 'no option "database"'],
-    ['idp.yaml', '@1.0.0', '@0.9.0', 'now version 1.0.0'],
+    ['idp.yaml', '@1.1.0', '@1.0.0', 'now version 1.1.0'],
     ['idp.yaml', 'java-micro', 'go-micro', 'unknown golden path'],
     ['idp.yaml', '[orders, payments]', '[orders]', 'not in the services'],
     ['idp.yaml', 'payments]', 'payments, new]', 'new.yaml: file is missing'],
@@ -288,6 +289,86 @@ describe('check', () => {
     const found = checkProject(files, platform).join('\n');
     expect(found).toContain('uses image "busybox"');
     expect(found).toContain('needs a memory limit');
+  });
+
+  it('refuses a ServiceMonitor of a team, but accepts its alerts', () => {
+    const files = edit(project, EXTRA, 'resources: []', 'resources: [x.yaml]');
+    files.set('deploy/k8s/extra/x.yaml', 'kind: ServiceMonitor\n');
+    expect(checkProject(files, platform).join()).toContain('only by the IDP');
+    files.set('deploy/k8s/extra/x.yaml', 'kind: PrometheusRule\n');
+    expect(checkProject(files, platform)).toEqual([]);
+  });
+});
+
+describe('monitoring', () => {
+  const FOLDER = 'deploy/k8s/monitoring/';
+  const SETTINGS = 'services/orders/src/main/resources/idp.properties';
+  const choose = (level: string, from = input) =>
+    create(edit(from, 'idp.yaml', 'monitoring: full', `monitoring: ${level}`));
+  const created = (files: FileMap) =>
+    [...files.keys()]
+      .filter(name => name.startsWith(FOLDER))
+      .map(name => name.slice(FOLDER.length))
+      .sort();
+
+  it('creates nothing for "none"', () => {
+    const files = choose('none');
+    expect(created(files)).toEqual([]);
+    expect(files.get('pom.xml')).not.toContain('prometheus');
+    expect(files.get(SETTINGS)).toContain('exposure.include=health\n');
+    expect(files.get('deploy/k8s/base/kustomization.yaml')).not.toContain(
+      'monitoring',
+    );
+  });
+
+  it('collects metrics and has one alert per service for "basic"', () => {
+    const files = choose('basic');
+    expect(created(files)).toEqual([
+      'alerts.yaml',
+      'kustomization.yaml',
+      'metrics.yaml',
+    ]);
+    expect(files.get('pom.xml')).toContain('micrometer-registry-prometheus');
+    expect(files.get(SETTINGS)).toContain('include=health,prometheus\n');
+    expect(files.get(`${FOLDER}alerts.yaml`)!.split('alert:')).toHaveLength(3);
+  });
+
+  it('adds a dashboard that is valid JSON for "full"', () => {
+    expect(created(project)).toContain('more-alerts.yaml');
+    const dashboard = parse(project.get(`${FOLDER}dashboard.yaml`)!);
+    const { uid, panels } = JSON.parse(dashboard.data['online-orders.json']);
+    expect(uid).toBe('online-orders');
+    expect(panels[0].targets[0].expr).toContain(
+      'deployment=~"online-orders-orders|online-orders-payments"',
+    );
+  });
+
+  it('is the default, and removes its files when it is switched off', () => {
+    const options = edit(input, 'idp.yaml', ', monitoring: full', '');
+    expect(created(create(options))).toHaveLength(3);
+    expect(created(choose('none', project))).toEqual([]);
+  });
+
+  it('cannot be switched off when the company requires it', () => {
+    const strict = loadPlatform(
+      edit(
+        platformFiles,
+        'standards/company.yaml',
+        'health-checks]',
+        'health-checks, monitoring]',
+      ),
+      'test',
+    );
+    const none = edit(
+      input,
+      'idp.yaml',
+      'monitoring: full',
+      'monitoring: none',
+    );
+    expect(problems(() => resolveProject(none, strict))).toContain(
+      'require "monitoring"',
+    );
+    expect(problems(() => resolveProject(input, strict))).toBe('');
   });
 });
 

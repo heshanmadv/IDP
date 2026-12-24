@@ -20,4 +20,6 @@ spec:
     - { group: autoscaling, kind: HorizontalPodAutoscaler }
     - { group: batch, kind: CronJob }
     - { group: batch, kind: Job }
+    - { group: monitoring.coreos.com, kind: PrometheusRule }
+    - { group: monitoring.coreos.com, kind: ServiceMonitor }
     - { group: policy, kind: PodDisruptionBudget }

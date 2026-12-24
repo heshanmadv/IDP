@@ -1,0 +1,21 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: monitoring
+  version: 1.0.0
+  description: Prometheus collects the metrics of each service, and an alert fires when a service is down.
+appliesWhen: { monitoring: [basic, full] }
+requires: [target-kubernetes, spring-boot]
+provides: [monitoring]
+slots:
+  monitoring.resources: list # more files in deploy/k8s/monitoring
+contributes:
+  maven.dependencies:
+    - { groupId: io.micrometer, artifactId: micrometer-registry-prometheus, scope: runtime }
+  spring.endpoints: [prometheus]
+  kubernetes.resources: [../monitoring]
+files:
+  # Protected: a ServiceMonitor decides what Prometheus reads. Teams add own alerts in deploy/k8s/extra.
+  - { template: kustomization.yaml, path: deploy/k8s/monitoring/kustomization.yaml, mode: protected }
+  - { template: metrics.yaml, path: deploy/k8s/monitoring/metrics.yaml, mode: protected }
+  - { template: alerts.yaml, path: deploy/k8s/monitoring/alerts.yaml, mode: protected }

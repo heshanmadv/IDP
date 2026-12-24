@@ -1,0 +1,16 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: monitoring-full
+  version: 1.0.0
+  description: A Grafana dashboard, and alerts for errors, slow answers, memory, restarts and missing metrics.
+appliesWhen: { monitoring: [full] }
+requires: [monitoring]
+contributes:
+  spring.properties:
+    # Counts answers per time limit, so that Prometheus can calculate how slow they are.
+    management.metrics.distribution.slo.http.server.requests: 100ms,250ms,500ms,1s,2s,5s
+  monitoring.resources: [more-alerts.yaml, dashboard.yaml]
+files:
+  - { template: more-alerts.yaml, path: deploy/k8s/monitoring/more-alerts.yaml, mode: protected }
+  - { template: dashboard.yaml, path: deploy/k8s/monitoring/dashboard.yaml, mode: protected }

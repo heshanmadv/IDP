@@ -130,6 +130,12 @@ function checkWorkload(
   if (kind === 'List' || kind === 'Kustomization' || kind === 'Component') {
     return [`kind ${kind} is not allowed here`];
   }
+  // It could make Prometheus read, or send its own token to, any address.
+  if (kind === 'ServiceMonitor') {
+    return [
+      'a ServiceMonitor is created only by the IDP. Set "monitoring" in idp.yaml.',
+    ];
+  }
   const pod =
     kind === 'Pod'
       ? object.spec

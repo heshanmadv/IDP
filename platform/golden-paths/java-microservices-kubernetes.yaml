@@ -2,7 +2,7 @@ apiVersion: idp/v1
 kind: GoldenPath
 metadata:
   name: java-microservices-kubernetes
-  version: 1.0.0
+  version: 1.1.0
   title: Java microservices on Kubernetes
   description: Several Spring Boot services in one repository, each with its own image, deployed by Argo CD.
 fits: { language: java, architecture: microservices, target: kubernetes }
@@ -10,3 +10,4 @@ modules: [spring-boot, target-kubernetes, github-actions, backstage]
 # An option value (except "none") needs a module, or the engine refuses to load this file.
 options:
   registry: { default: ghcr, allowed: [ghcr] }
+  monitoring: { default: basic, allowed: [none, basic, full] }
