@@ -1,0 +1,1 @@
+export { goldenPathModule } from './goldenPathModule';

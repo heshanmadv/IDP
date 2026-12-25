@@ -151,7 +151,13 @@ export function resolveProject(
       problems.push(...error.problems);
     }
   }
-  if (options.database === 'postgres' && !services.some(s => s.database)) {
+  // A service with a problem is missing here, so it may ask for one.
+  const complete = services.length === project.services.length;
+  if (
+    options.database === 'postgres' &&
+    complete &&
+    !services.some(s => s.database)
+  ) {
     problems.push(
       'idp.yaml: options.database is "postgres", but no service asks for it. Add this to its file in score/: resources: { db: { type: postgres } }',
     );

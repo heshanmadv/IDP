@@ -73,16 +73,20 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
    ```
 
 ## Create a project from the portal (A3)
-1. **Portal:** *Create* -> **New project** -> *Choose*. Fill in the two pages, then *Review* and *Create*.
-2. All three steps must become green: files, repository, catalog. *Build* opens the GitHub build.
-3. **GitHub:** wait until all jobs of `idp-build` are green, including `record-version`.
-4. **Laptop:** the approval is still a command. Replace `web-shop` with the name of your project.
+1. **Portal:** *Create* -> **New project** -> *Choose*. Fill in *Project*, *Needs* and *Options*.
+2. **Portal:** the page *Golden path* shows what the platform would create: why this golden path, what it includes, your
+   changes, the memory and every file. Click a file to read it. Go back to change something. Nothing exists on GitHub yet.
+3. **Portal:** *Review*, then *Create*. All three steps must become green: files, repository, catalog. *Build* opens the GitHub build.
+4. **GitHub:** wait until all jobs of `idp-build` are green, including `record-version`.
+5. **Laptop:** the approval is still a command. Replace `web-shop` with the name of your project.
    ```bash
    cd ~/projects && git clone https://github.com/Adaptive-idp/web-shop.git
    ```
    Then follow step 5 of *Create a project with commands*, without its first `git clone`.
 
 - The portal chooses the golden path with the same engine as `idp.sh recommend`, and also creates the database passwords.
+- The preview and the creation use the same code, so both give the same files. Only the encrypted passwords are new each time.
+- When several golden paths fit, you choose one. When none fits, the page says why, and the form does not continue.
 - Only a member of the team, or the platform team, can create a project for it. The server checks it, not only the form.
 - The portal reads `platform/` from the branch `main` on GitHub. A change there works without a new portal image.
 - A test fails when the form offers something else than the golden paths. So after a change in

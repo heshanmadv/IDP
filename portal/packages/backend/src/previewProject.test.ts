@@ -1,0 +1,91 @@
+import http from 'http';
+import { AddressInfo } from 'net';
+import path from 'path';
+import { readFolder } from '@internal/golden-path-engine';
+import express, { ErrorRequestHandler } from 'express';
+import { createRouter } from './previewProject';
+
+const platform = readFolder(path.resolve(__dirname, '../../../../platform'));
+const answers = {
+  name: 'web-shop',
+  owner: 'group:default/team-orders',
+  language: 'java',
+  architecture: 'microservices',
+  services: [{ name: 'cart', database: true }],
+};
+
+let server: http.Server;
+beforeAll(async () => {
+  const showError: ErrorRequestHandler = (error, _req, res, _next) => {
+    res.status(500).json({ name: error.name, message: error.message });
+  };
+  const app = express()
+    .use(
+      createRouter({
+        platformUrl: 'https://github.com/example/idp/tree/main/platform',
+        reader: {
+          readTree: async () =>
+            ({
+              etag: 'c'.repeat(40),
+              files: async () =>
+                [...platform].map(([name, text]) => ({
+                  path: name,
+                  content: async () => Buffer.from(text),
+                })),
+            } as any),
+        },
+        userInfo: {
+          getUserInfo: async () => ({
+            userEntityRef: 'user:default/someone',
+            ownershipEntityRefs: ['group:default/team-orders'],
+          }),
+        },
+        httpAuth: { credentials: async () => ({}) } as any,
+      }),
+    )
+    .use(showError);
+  await new Promise<void>(done => {
+    server = app.listen(0, '127.0.0.1', done);
+  });
+});
+afterAll(() => new Promise(done => server.close(done)));
+
+async function preview(change: object = {}) {
+  const { port } = server.address() as AddressInfo;
+  const response = await fetch(`http://127.0.0.1:${port}/preview`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...answers, ...change }),
+  });
+  return response.json();
+}
+
+describe('POST /preview', () => {
+  it('shows the golden path and its files', async () => {
+    const { recommended, offers } = await preview();
+    expect(recommended).toMatch(/^java-microservices-kubernetes@/);
+    expect(offers).toHaveLength(1);
+    expect(offers[0].files.map((f: any) => f.path)).toContain('idp.yaml');
+  });
+
+  it.each([
+    [
+      'another team',
+      { owner: 'group:default/team-billing' },
+      'NotAllowedError',
+      'not a member',
+    ],
+    ['missing answers', { language: undefined }, 'InputError', 'language'],
+    [
+      'a name that Java does not accept',
+      { services: [{ name: 'switch' }] },
+      'InputError',
+      'reserved word',
+    ],
+  ])('refuses %s', async (_, change, name, message) => {
+    expect(await preview(change)).toEqual({
+      name,
+      message: expect.stringContaining(message),
+    });
+  });
+});

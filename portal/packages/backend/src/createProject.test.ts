@@ -43,7 +43,6 @@ async function run(groups: string[], change: object = {}) {
       system: 'system:default/online-shop',
       language: 'java',
       architecture: 'microservices',
-      target: 'kubernetes',
       services: [{ name: 'cart', database: true }],
       ...change,
     },
@@ -72,11 +71,11 @@ describe('idp:create-project', () => {
   it('gives a monolith one service with the chosen port', async () => {
     const { files } = await run(['group:default/platform-team'], {
       architecture: 'monolith',
-      target: 'vm',
-      services: undefined,
+      discovery: 'consul', // left over from before the change to a monolith
       port: 18101,
     });
     expect(files.get('score/app.yaml')).toContain('port: 18101');
+    expect(files.get('idp.yaml')).not.toContain('discovery');
   });
 
   it.each([
@@ -99,6 +98,12 @@ describe('idp:create-project', () => {
       ['group:default/team-orders'],
       { language: 'cobol' },
       'No golden path fits',
+    ],
+    [
+      'an old version of the golden path',
+      ['group:default/team-orders'],
+      { goldenPath: 'java-microservices-kubernetes@0.0.1' },
+      'was changed',
     ],
   ])('refuses %s', async (_, groups, change, message) => {
     await expect(run(groups, change)).rejects.toThrow(message);

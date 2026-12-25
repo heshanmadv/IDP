@@ -237,7 +237,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 (step 1 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
+| A3 (steps 1 and 2 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
@@ -247,8 +247,8 @@ a golden path, the developer changes the options, and the platform creates the p
 | Step | Work |
 |---|---|
 | 1 ✅ | Form *New project* creates the repository |
-| 2 (next) | The form shows the golden path, the reasons, the contents and the files **before** it creates anything |
-| 3 | Automatic approval: a green build is deployed without a command |
+| 2 ✅ | The form shows the golden path, the reasons, the contents and the files **before** it creates anything |
+| 3 (next) | Automatic approval: a green build is deployed without a command |
 | 4 | Kubernetes tab: the service page shows its pods |
 | 5 | Form *Change project* opens a pull request, for example to add Consul or a service |
 | 6 | Node.js as a golden path; the old Node.js template is removed |
@@ -319,7 +319,7 @@ Recommendation: choose the cloud the company or university already uses.
 | 5 | **CI visibility** | The service page shows its latest GitHub Actions runs | Built |
 | 6 | **Access rules** | Only the owner can unregister a component | Built |
 | 7 | **GitOps and monitoring of the portal** | A push deploys the portal; an alert fires when it is down | Built |
-| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built (in the form: A3, step 2) |
+| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built |
 | 9 | **Options per project** | One team uses Consul and a database, another one does not | Built |
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Planned (A3) |
 | 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | By command; from the portal planned (A3) |
@@ -332,5 +332,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A3, step 2: the form *New project* shows the golden path before it creates anything, see the
+Phase 14, milestone A3, step 3: the approval gate runs by itself, see the
 [design](design/adaptive-idp.md#11-a3-use-it-from-the-portal).

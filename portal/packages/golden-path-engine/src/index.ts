@@ -12,6 +12,12 @@ export {
 } from './plan';
 export { checkProject } from './check';
 export { createProject, type NewProject } from './create';
+export {
+  previewProject,
+  type Offer,
+  type Preview,
+  type PreviewFile,
+} from './preview';
 export { createPasswords, passwordFile } from './secrets';
 export {
   recommend,

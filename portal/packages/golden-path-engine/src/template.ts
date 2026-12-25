@@ -32,12 +32,13 @@ environment.addFilter('yaml', (value: unknown, indent: number) =>
 const UNITS = ['', 'K', 'M', 'G', 'T', 'P', 'E'];
 
 /** "512Mi" -> 536870912, because Docker Compose has other units. */
-environment.addFilter('bytes', (value: string) => {
+export function bytes(value: string): number {
   const [, amount, unit, binary] = /^([\d.]+)([KMGTPE]?)(i?)$/.exec(value)!;
   return Math.round(
     Number(amount) * (binary ? 1024 : 1000) ** UNITS.indexOf(unit),
   );
-});
+}
+environment.addFilter('bytes', bytes);
 
 /** "500m" -> 0.5 processor cores. */
 environment.addFilter('cores', (value: string) =>

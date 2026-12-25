@@ -3,7 +3,8 @@ import { selectModules } from './modules';
 import { GoldenPath, Platform, Project } from './types';
 
 export interface Needs {
-  requirements: Project['requirements'];
+  /** Without a target, the golden path decides where the project runs. */
+  requirements: Omit<Project['requirements'], 'target'> & { target?: string };
   /** Only the options that matter to the developer, such as registry. */
   options: Record<string, string>;
 }
@@ -29,6 +30,10 @@ export interface Recommendation {
   /** The closest ones first. */
   notSuitable: Mismatch[];
 }
+
+/** How idp.yaml names a golden path. */
+export const goldenPathId = ({ metadata }: GoldenPath) =>
+  `${metadata.name}@${metadata.version}`;
 
 /**
  * Finds the golden paths for a list of needs. Uses rules only, so the same
@@ -66,7 +71,7 @@ function compare(
   const reasons: string[] = [];
   for (const [key, value] of Object.entries(requirements)) {
     const offered = goldenPath.fits[key as keyof typeof goldenPath.fits];
-    if (offered !== value) {
+    if (value !== undefined && offered !== value) {
       reasons.push(`${key} is ${offered}, you asked for ${value}`);
     }
   }
@@ -113,8 +118,6 @@ export function describeRecommendation(
   { best, others, notSuitable }: Recommendation,
   platform: Platform,
 ): string {
-  const id = ({ metadata }: GoldenPath) =>
-    `${metadata.name}@${metadata.version}`;
   const blocks: string[] = [];
 
   if (best.length > 1) {
@@ -133,21 +136,23 @@ export function describeRecommendation(
     const chosen = Object.entries(options).map(([k, v]) => `${k}: ${v}`);
     blocks.push(
       [
-        `${best.length > 1 ? 'Match' : 'Best match'}: ${id(goldenPath)}`,
+        `${best.length > 1 ? 'Match' : 'Best match'}: ${goldenPathId(
+          goldenPath,
+        )}`,
         `  ${goldenPath.metadata.description}`,
         `  fits      ${Object.keys(goldenPath.fits).join(', ')}`,
         ...changes.map(c => `  change    ${c.option}: ${c.from} -> ${c.to}`),
         ...open.map(line => `  default   ${line}`),
         `  included  ${platform.standards.required.join(', ')}`,
         '  Write this in idp.yaml:',
-        `    goldenPath: ${id(goldenPath)}`,
+        `    goldenPath: ${goldenPathId(goldenPath)}`,
         ...(chosen.length ? [`    options: { ${chosen.join(', ')} }`] : []),
       ].join('\n'),
     );
   }
   for (const { goldenPath, changes } of others) {
     blocks.push(
-      `Also fits: ${id(goldenPath)}, with ${changes.length} change${
+      `Also fits: ${goldenPathId(goldenPath)}, with ${changes.length} change${
         changes.length === 1 ? '' : 's'
       } to its defaults (${changes
         .map(c => `${c.option}: ${c.from} -> ${c.to}`)
@@ -161,7 +166,10 @@ export function describeRecommendation(
     const label =
       !best.length && reasons.length === closest ? 'Closest' : 'Not suitable';
     blocks.push(
-      [`${label}: ${id(goldenPath)}`, ...reasons.map(r => `  ${r}`)].join('\n'),
+      [
+        `${label}: ${goldenPathId(goldenPath)}`,
+        ...reasons.map(r => `  ${r}`),
+      ].join('\n'),
     );
   }
   return blocks.join('\n\n');

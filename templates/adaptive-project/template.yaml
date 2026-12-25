@@ -63,73 +63,83 @@ spec:
           enumNames: [Microservices on Kubernetes, Monolith on a virtual machine]
           default: microservices
           ui:widget: radio
-      dependencies:
-        architecture:
-          oneOf:
-            - required: [registry, discovery, monitoring, services]
-              properties:
-                architecture: { const: microservices }
-                registry: &registry
-                  title: Image registry
-                  type: string
-                  enum: [ghcr]
-                  enumNames: [GitHub Container Registry]
-                  default: ghcr
-                discovery:
-                  title: Service discovery
-                  type: string
-                  description: Consul lets services call each other by name
-                  enum: [none, consul]
-                  enumNames: [None, Consul]
-                  default: none
-                monitoring:
-                  title: Monitoring
-                  type: string
-                  description: Basic has metrics. Full adds alerts and a dashboard.
-                  enum: [none, basic, full]
-                  enumNames: [None, Basic, Full]
-                  default: basic
-                services:
-                  title: Services
-                  type: array
-                  description: Each one gets its own code, image and deployment
-                  minItems: 1
-                  maxItems: 5
-                  items:
-                    type: object
-                    required: [name]
-                    properties:
-                      name:
-                        title: Service name
-                        type: string
-                        pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
-                        minLength: 2
-                        maxLength: 40
-                      database:
-                        title: Needs a PostgreSQL database
-                        type: boolean
-                        default: false
-            - required: [registry, monitoring, port]
-              properties:
-                architecture: { const: monolith }
-                registry: *registry
-                monitoring:
-                  title: Monitoring
-                  type: string
-                  description: Basic has metrics
-                  enum: [none, basic]
-                  enumNames: [None, Basic]
-                  default: basic
-                port:
-                  title: Port
-                  type: integer
-                  description: Must be free on the virtual machine, for example 18101
-                  minimum: 1024
-                  maximum: 65535
+
+    # One page for each golden path. Answers on a hidden page are not used.
+    - title: Options
+      when: ${{ parameters.architecture == 'microservices' }}
+      required: [registry, discovery, monitoring, services]
+      properties:
+        registry: &registry
+          title: Image registry
+          type: string
+          enum: [ghcr]
+          enumNames: [GitHub Container Registry]
+          default: ghcr
+        discovery:
+          title: Service discovery
+          type: string
+          description: Consul lets services call each other by name
+          enum: [none, consul]
+          enumNames: [None, Consul]
+          default: none
+        monitoring:
+          title: Monitoring
+          type: string
+          description: Basic has metrics. Full adds alerts and a dashboard.
+          enum: [none, basic, full]
+          enumNames: [None, Basic, Full]
+          default: basic
+        services:
+          title: Services
+          type: array
+          description: Each one gets its own code, image and deployment
+          minItems: 1
+          maxItems: 5
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                title: Service name
+                type: string
+                pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+                minLength: 2
+                maxLength: 40
+              database:
+                title: Needs a PostgreSQL database
+                type: boolean
+                default: false
+    - title: Options
+      when: ${{ parameters.architecture == 'monolith' }}
+      required: [registry, monitoring, port]
+      properties:
+        registry: *registry
+        monitoring:
+          title: Monitoring
+          type: string
+          description: Basic has metrics
+          enum: [none, basic]
+          enumNames: [None, Basic]
+          default: basic
+        port:
+          title: Port
+          type: integer
+          description: Must be free on the virtual machine, for example 18101
+          minimum: 1024
+          maximum: 65535
+
+    # Shows what the platform would create: portal/packages/app/src/modules/goldenPath
+    - title: Golden path
+      required: [goldenPath]
+      properties:
+        goldenPath:
+          title: Golden path
+          type: string
+          ui:field: GoldenPath
 
   steps:
     - id: project
-      name: Choose the golden path and create the files
+      name: Create the files of the golden path
       action: idp:create-project
       input:
         name: ${{ parameters.name }}
@@ -138,13 +148,12 @@ spec:
         system: ${{ parameters.system }}
         language: ${{ parameters.language }}
         architecture: ${{ parameters.architecture }}
-        target: ${{ 'vm' if parameters.architecture == 'monolith' else 'kubernetes' }}
-        options:
-          registry: ${{ parameters.registry }}
-          discovery: ${{ parameters.discovery }}
-          monitoring: ${{ parameters.monitoring }}
+        registry: ${{ parameters.registry }}
+        discovery: ${{ parameters.discovery }}
+        monitoring: ${{ parameters.monitoring }}
         services: ${{ parameters.services }}
         port: ${{ parameters.port }}
+        goldenPath: ${{ parameters.goldenPath }}
 
     - id: publish
       name: Create the GitHub repository

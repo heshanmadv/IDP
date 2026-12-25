@@ -2,18 +2,27 @@ import { stringify } from 'yaml';
 import { checkProject } from './check';
 import { IdpError, throwIfAny } from './errors';
 import { createLock, LOCK_FILE, writeLock } from './lock';
-import { describeRecommendation, recommend } from './recommend';
+import {
+  describeRecommendation,
+  goldenPathId,
+  Match,
+  Needs,
+  recommend,
+  Recommendation,
+} from './recommend';
 import { render } from './render';
 import { resolveProject } from './resolve';
 import { createPasswords } from './secrets';
-import { FileMap, Platform, Project } from './types';
+import { FileMap, Platform } from './types';
 
 export interface NewProject {
   name: string;
   description?: string;
   owner: string;
   system?: string;
-  requirements: Project['requirements'];
+  requirements: Needs['requirements'];
+  /** The developer's choice, such as "java-monolith-vm@1.0.0". Default: the best match. */
+  goldenPath?: string;
   /** Only what the developer chose. The golden path has a default for the rest. */
   options: Record<string, string | undefined>;
   services: { name: string; port?: number; database?: boolean }[];
@@ -24,19 +33,43 @@ export function createProject(
   project: NewProject,
   platform: Platform,
 ): FileMap {
-  const { name, description, owner, system, requirements, services } = project;
-  const options: Record<string, string> = {};
-  for (const [option, value] of Object.entries(project.options)) {
-    if (value) options[option] = value;
+  const answer = findGoldenPaths(project, platform);
+  const { best, others } = answer;
+  if (!project.goldenPath) {
+    if (best.length !== 1) {
+      throw new IdpError([describeRecommendation(answer, platform)]);
+    }
+    return createFiles(project, best[0], platform).files;
   }
-  if (services.some(s => s.database)) options.database = 'postgres';
-
-  const answer = recommend({ requirements, options }, platform);
-  if (answer.best.length !== 1) {
-    throw new IdpError([describeRecommendation(answer, platform)]);
+  const chosen = [...best, ...others].find(
+    match => goldenPathId(match.goldenPath) === project.goldenPath,
+  );
+  if (!chosen) {
+    throw new IdpError([
+      `${project.goldenPath} does not fit these needs, or it was changed. Go back and look at the golden path again.`,
+    ]);
   }
-  const [{ goldenPath, options: allOptions }] = answer.best;
+  return createFiles(project, chosen, platform).files;
+}
 
+export function findGoldenPaths(
+  { requirements, options, services }: NewProject,
+  platform: Platform,
+): Recommendation {
+  const wanted: Record<string, string> = {};
+  for (const [option, value] of Object.entries(options)) {
+    if (value) wanted[option] = value;
+  }
+  if (services.some(s => s.database)) wanted.database = 'postgres';
+  return recommend({ requirements, options: wanted }, platform);
+}
+
+/** The preview uses this too, so it always shows what is really created. */
+export function createFiles(
+  { name, description, owner, system, services }: NewProject,
+  { goldenPath, options }: Match,
+  platform: Platform,
+) {
   const files: FileMap = new Map();
   files.set(
     'idp.yaml',
@@ -45,9 +78,9 @@ export function createProject(
         apiVersion: 'idp/v1',
         kind: 'Project',
         metadata: { name, description, owner, system },
-        requirements,
-        goldenPath: `${goldenPath.metadata.name}@${goldenPath.metadata.version}`,
-        options: allOptions,
+        requirements: goldenPath.fits,
+        goldenPath: goldenPathId(goldenPath),
+        options,
         services: services.map(s => s.name),
         environments: ['dev'],
       },
@@ -61,11 +94,10 @@ export function createProject(
   const generated = render(resolved, platform);
   for (const file of generated) files.set(file.path, file.content);
   files.set(LOCK_FILE, writeLock(createLock(resolved, generated, platform)));
-  for (const [path, content] of createPasswords(resolved, files, platform)) {
-    files.set(path, content);
-  }
+  const passwords = createPasswords(resolved, files, platform);
+  for (const [path, content] of passwords) files.set(path, content);
   throwIfAny(checkProject(files, platform));
-  return files;
+  return { files, resolved, generated, passwords };
 }
 
 function workload({ name, port = 8080, database }: NewProject['services'][0]) {

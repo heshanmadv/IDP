@@ -172,9 +172,9 @@ IDP/
     examples/                        orders, payments, billing + expected files
   portal/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
-    plugins/golden-path-backend/     NEW: preview API and approval gate
-    plugins/golden-path/             NEW: preview page in the forms
+    packages/backend/src/previewProject.ts   NEW: preview API
     packages/backend/src/createProject.ts    NEW: action for the form
+    packages/app/src/modules/goldenPath/     NEW: preview page in the form
   deploy/argocd/
     projects/                        NEW: one permission boundary per team
     apps/team-projects.yaml          NEW: deploys every registered project
@@ -448,8 +448,8 @@ Run them one or two at a time on the server, because the cluster is limited to a
 | Step | Content | Done when |
 |---|---|---|
 | 1 ✅ | The form creates the project | A project is created from the portal |
-| 2 (next) | **See before you create:** golden path, reasons, contents and files | The developer sees all of it, and nothing exists on GitHub yet |
-| 3 | The approval gate runs by itself | A green build is deployed without a command |
+| 2 ✅ | **See before you create:** golden path, reasons, contents and files | The developer sees all of it, and nothing exists on GitHub yet |
+| 3 (next) | The approval gate runs by itself | A green build is deployed without a command |
 | 4 | Kubernetes tab on the service page | The page shows the pods and the golden path |
 | 5 | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
 | 6 | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
@@ -461,13 +461,16 @@ with the same parts. The gate comes before the change form, because every change
 
 ```text
 Page 1  Project       name, description, team, system
-Page 2  Needs         language, architecture, options, services
-Page 3  Golden path   best match, why, what it includes, your changes, fixed rules,
+Page 2  Needs         language, architecture
+Page 3  Options       registry, discovery, monitoring, services; or the port of a monolith
+Page 4  Golden path   best match, why, what it includes, your changes, fixed rules,
                       memory, files to be created, and why the others do not fit
-Page 4  Review        Create, or go back and change the needs
+Page 5  Review        Create, or go back and change the needs
 ```
 
-- **The backend chooses the golden path**, with the engine of the command line. The form only asks for needs.
+- **The backend chooses the golden path**, with the engine of the command line. The form only asks for needs, and the
+  golden path decides where the project runs.
+- **Each architecture has its own page of options**, so answers that no longer fit are dropped after a change.
 - **The preview runs the same code as the creation**, so both give the same files. Encrypted passwords are the one
   exception, because they are new each time: the preview lists the file without its content.
 - **The developer decides.** When several golden paths fit, the developer picks one. The choice goes to the creation step,
@@ -509,9 +512,10 @@ Page 4  Review        Open pull request
 | Part | Work | Step |
 |---|---|---|
 | `createProject.ts` in the backend, `templates/adaptive-project` | `idp:create-project` checks the team and creates the files; the form | 1 ✅ |
-| `plugins/golden-path-backend` | `POST /preview`: golden path, reasons, contents, files | 2 |
-| `plugins/golden-path` (frontend) | Form page that shows the preview | 2 |
-| `plugins/golden-path-backend` | Scheduled approval gate; its result for each project | 3 |
+| `golden-path-engine/src/preview.ts`, `previewProject.ts` in the backend | `POST /api/golden-path/preview`: golden path, reasons, contents, files | 2 ✅ |
+| `newProject.ts` in the backend | Team check and input of the engine, for the preview and the creation | 2 ✅ |
+| `packages/app/src/modules/goldenPath` | Form page that shows the preview | 2 ✅ |
+| The backend | Scheduled approval gate; its result for each project | 3 |
 | `portal/app-config*.yaml`, `deploy/k8s/portal/` | Kubernetes connection with a read-only service account | 4 |
 | `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 |
 | Action `idp:change-project`, `templates/change-project` | Opens the pull request | 5 |
