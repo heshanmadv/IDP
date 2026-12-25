@@ -236,8 +236,8 @@ a golden path, the developer changes the options, and the platform creates the p
 |---|---|---|
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
-| A2 (`idp recommend`, monitoring, database and VM ready; Consul built, not deployed yet; JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
+| A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
+| A3 (form built, not deployed yet) | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
@@ -308,8 +308,8 @@ Recommendation: choose the cloud the company or university already uses.
 | 5 | **CI visibility** | The service page shows its latest GitHub Actions runs | Built |
 | 6 | **Access rules** | Only the owner can unregister a component | Built |
 | 7 | **GitOps and monitoring of the portal** | A push deploys the portal; an alert fires when it is down | Built |
-| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built as a command, form in A3 |
-| 9 | **Options per project** | Orders uses Consul, Payments does not | Planned (A2) |
+| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built |
+| 9 | **Options per project** | One team uses Consul and a database, another one does not | Built |
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Planned (A3) |
 | 11 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
 | 12 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
@@ -320,5 +320,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A2: deploy Consul and use it in `online-orders`, see the
-[golden path guide](setup/phase-14-golden-paths.md#service-discovery-with-consul-a2). Then A3: create projects from the portal.
+Phase 14, milestone A3: deploy the portal with the form *New project* and create a project with it, see the
+[golden path guide](setup/phase-14-golden-paths.md#create-a-project-from-the-portal-a3). Then the automatic approval gate.

@@ -165,6 +165,11 @@ backend:
       password: ${POSTGRES_PASSWORD}
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
+# Golden paths, modules and company standards (Phase 14). Read from GitHub each time,
+# so a change to them needs no new portal image.
+idp:
+  platform: https://github.com/heshanmadv/IDP/tree/main/platform
+
 integrations:
   github:
     - host: github.com
@@ -247,6 +252,10 @@ catalog:
     # Registered one by one: Template kind is only allowed from explicit locations.
     - type: file
       target: ../../../templates/nodejs-service/template.yaml
+      rules:
+        - allow: [Template]
+    - type: file
+      target: ../../../templates/adaptive-project/template.yaml
       rules:
         - allow: [Template]
 

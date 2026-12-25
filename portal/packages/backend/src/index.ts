@@ -7,6 +7,8 @@ backend.add(import('@backstage/plugin-app-backend'));
 // scaffolder plugin
 backend.add(import('@backstage/plugin-scaffolder-backend'));
 backend.add(import('@backstage/plugin-scaffolder-backend-module-github'));
+// Our own action (Phase 14): creates a project from a golden path.
+backend.add(import('./createProject'));
 
 // techdocs plugin
 backend.add(import('@backstage/plugin-techdocs-backend'));

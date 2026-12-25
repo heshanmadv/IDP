@@ -1,0 +1,182 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+# https://backstage.io/docs/features/software-templates/writing-templates
+kind: Template
+metadata:
+  name: adaptive-project
+  title: New project
+  description: Choose what you need. The matching golden path creates code, build, deployment, monitoring and docs.
+  tags: [recommended, java]
+spec:
+  owner: platform-team
+  type: service
+
+  parameters:
+    - title: Project
+      required: [name, description, owner]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Lowercase letters, digits and dashes. Also the name of the GitHub repository.
+          pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          minLength: 2
+          maxLength: 40
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          maxLength: 200
+        owner:
+          title: Team
+          type: string
+          description: You must be a member of this team
+          ui:field: OwnerPicker
+          ui:options:
+            allowArbitraryValues: false
+            catalogFilter:
+              kind: Group
+              spec.type: team
+        system:
+          title: System (optional)
+          type: string
+          description: The larger product that this project belongs to
+          ui:field: EntityPicker
+          ui:options:
+            allowArbitraryValues: false
+            catalogFilter:
+              kind: System
+
+    # A test compares these choices with platform/golden-paths/.
+    - title: Needs
+      required: [language, architecture]
+      properties:
+        language:
+          title: Language
+          type: string
+          enum: [java]
+          enumNames: [Java with Spring Boot]
+          default: java
+        architecture:
+          title: Architecture
+          type: string
+          enum: [microservices, monolith]
+          enumNames: [Microservices on Kubernetes, Monolith on a virtual machine]
+          default: microservices
+          ui:widget: radio
+      dependencies:
+        architecture:
+          oneOf:
+            - required: [registry, discovery, monitoring, services]
+              properties:
+                architecture: { const: microservices }
+                registry: &registry
+                  title: Image registry
+                  type: string
+                  enum: [ghcr]
+                  enumNames: [GitHub Container Registry]
+                  default: ghcr
+                discovery:
+                  title: Service discovery
+                  type: string
+                  description: Consul lets services call each other by name
+                  enum: [none, consul]
+                  enumNames: [None, Consul]
+                  default: none
+                monitoring:
+                  title: Monitoring
+                  type: string
+                  description: Basic has metrics. Full adds alerts and a dashboard.
+                  enum: [none, basic, full]
+                  enumNames: [None, Basic, Full]
+                  default: basic
+                services:
+                  title: Services
+                  type: array
+                  description: Each one gets its own code, image and deployment
+                  minItems: 1
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name:
+                        title: Service name
+                        type: string
+                        pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+                        minLength: 2
+                        maxLength: 40
+                      database:
+                        title: Needs a PostgreSQL database
+                        type: boolean
+                        default: false
+            - required: [registry, monitoring, port]
+              properties:
+                architecture: { const: monolith }
+                registry: *registry
+                monitoring:
+                  title: Monitoring
+                  type: string
+                  description: Basic has metrics
+                  enum: [none, basic]
+                  enumNames: [None, Basic]
+                  default: basic
+                port:
+                  title: Port
+                  type: integer
+                  description: Must be free on the virtual machine, for example 18101
+                  minimum: 1024
+                  maximum: 65535
+
+  steps:
+    - id: project
+      name: Choose the golden path and create the files
+      action: idp:create-project
+      input:
+        name: ${{ parameters.name }}
+        description: ${{ parameters.description }}
+        owner: ${{ parameters.owner }}
+        system: ${{ parameters.system }}
+        language: ${{ parameters.language }}
+        architecture: ${{ parameters.architecture }}
+        target: ${{ 'vm' if parameters.architecture == 'monolith' else 'kubernetes' }}
+        options:
+          registry: ${{ parameters.registry }}
+          discovery: ${{ parameters.discovery }}
+          monitoring: ${{ parameters.monitoring }}
+        services: ${{ parameters.services }}
+        port: ${{ parameters.port }}
+
+    - id: publish
+      name: Create the GitHub repository
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=Adaptive-idp&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+        repoVisibility: private
+        defaultBranch: main
+        gitCommitMessage: Create project
+        # The build commits the new image version to main.
+        protectDefaultBranch: false
+
+    - id: register
+      name: Add it to the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
+      - title: Build
+        url: https://github.com/Adaptive-idp/${{ parameters.name }}/actions
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
+    text:
+      - title: Next step
+        content: |
+          Golden path: **${{ steps['project'].output.goldenPath }}**
+
+          GitHub now builds the images. When the build is green, the platform team approves the project and it is deployed.

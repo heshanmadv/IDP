@@ -172,7 +172,7 @@ IDP/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
     plugins/golden-path-backend/     NEW: list, recommend and preview API
     plugins/golden-path/             NEW: form fields for the portal
-    plugins/scaffolder-backend-module-idp/   NEW: actions for the form
+    packages/backend/src/createProject.ts    NEW: action for the form
   deploy/argocd/
     projects/                        NEW: one permission boundary per team
     apps/team-projects.yaml          NEW: deploys every registered project
@@ -441,16 +441,32 @@ Run them one or two at a time on the server, because the cluster is limited to a
 
 ## 11. A3: use it from the portal
 
+### Order
+
+| Step | Content |
+|---|---|
+| 1 (built) | The form creates the project: `templates/adaptive-project` and `portal/packages/backend/src/createProject.ts` |
+| 2 | The approval gate runs by itself |
+| 3 | Kubernetes tab on the service page |
+| 4 | Recommendation with reasons and a file preview inside the form |
+| 5 | Node.js as a golden path; remove `templates/nodejs-service` |
+
+Decisions for step 1:
+
+- **The backend chooses the golden path**, with the engine of the command line. The form only asks for needs.
+- **The form is a plain template.** It repeats the choices of the golden paths, and a test compares both.
+- **The portal reads `platform/` from GitHub** for each project, and writes that commit into `idp.lock`.
+
 ### Code
 
 | Part | Work |
 |---|---|
 | `golden-path-backend` | `GET /golden-paths`, `POST /recommend`, `POST /preview`; the scheduled approval gate |
 | `golden-path` (frontend) | Recommendation cards, option fields, file preview |
-| `scaffolder-backend-module-idp` | `idp:render` creates files; `idp:register-project` adds the project to the list |
-| `templates/adaptive-project/template.yaml` | The new form |
+| `createProject.ts` in the backend (built) | `idp:create-project` checks the team and creates the files |
+| `templates/adaptive-project/template.yaml` (built) | The new form |
 | `permissionPolicy.ts` + test | Only a member of the chosen team (or the platform team) may create a project for it |
-| `portal/app-config*.yaml` | Location of `platform/`; Kubernetes connection |
+| `portal/app-config*.yaml` | Location of `platform/` (built); Kubernetes connection |
 | `deploy/k8s/portal/` | Read-only service account for the Kubernetes tab |
 
 ### The form

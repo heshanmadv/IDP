@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths: &paths
       - 'platform/**'
+      - 'templates/adaptive-project/**'
       - 'portal/packages/golden-path-engine/**'
       - 'scripts/vm/**'
       - 'deploy/argocd/apps/sealed-secrets.yaml'

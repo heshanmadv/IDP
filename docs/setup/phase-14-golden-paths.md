@@ -21,6 +21,8 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `deploy/argocd/apps/team-projects.yaml` | deploys every approved project |
 | `deploy/argocd/apps/sealed-secrets.yaml` | decrypts passwords inside the cluster |
 | `deploy/argocd/apps/consul.yaml` | installs Consul and copies the services to it |
+| `templates/adaptive-project/template.yaml` | the form *New project* in the portal |
+| `portal/packages/backend/src/createProject.ts` | checks the team and creates the files for the form |
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/vm/` | installs and runs the deployment script of a VM |
 | `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
@@ -70,7 +72,24 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
    bash ~/idp/create-project-secrets.sh
    ```
 
-## Create a project
+## Create a project from the portal (A3)
+1. **Portal:** *Create* -> **New project** -> *Choose*. Fill in the two pages, then *Review* and *Create*.
+2. All three steps must become green: files, repository, catalog. *Build* opens the GitHub build.
+3. **GitHub:** wait until all jobs of `idp-build` are green, including `record-version`.
+4. **Laptop:** the approval is still a command. Replace `web-shop` with the name of your project.
+   ```bash
+   cd ~/projects && git clone https://github.com/Adaptive-idp/web-shop.git
+   ```
+   Then follow step 5 of *Create a project with commands*, without its first `git clone`.
+
+- The portal chooses the golden path with the same engine as `idp.sh recommend`, and also creates the database passwords.
+- Only a member of the team, or the platform team, can create a project for it. The server checks it, not only the form.
+- The portal reads `platform/` from the branch `main` on GitHub. A change there works without a new portal image.
+- A test fails when the form offers something else than the golden paths. So after a change in
+  `platform/golden-paths/`, or after switching on JFrog, also change the form.
+- The team needs a namespace with enough free quota: `kubectl describe quota -n <team>`.
+
+## Create a project with commands
 1. **GitHub:** create the private repository `Adaptive-idp/online-orders`, completely empty.
 2. **Laptop:** create the project and check it.
    ```bash
@@ -415,7 +434,7 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
    cd online-orders && git add -A && git commit -m "Add full monitoring" && git push
    ```
 2. **GitHub:** wait until `idp-build` is green.
-3. **Laptop:** approve it again: step 5 of *Create a project*, without `git clone`.
+3. **Laptop:** approve it again: step 5 of *Create a project with commands*, without `git clone`.
 4. **Laptop:** open the tunnel.
    ```bash
    cd ~/projects/IDP && IDP_SERVER=<user>@<server> bash scripts/tunnel.sh
@@ -438,6 +457,8 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | `idp-build` fails in *Get a short-lived JFrog token* | the provider name, organization or claims in JFrog, step 3 of its setup |
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
+| Form: *is not a member of* | the team of the user in `catalog/org/users.yaml` |
+| Form: *Create the GitHub repository* fails | the name already exists in the organization, or `GITHUB_TOKEN` of the portal has expired |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | `approve`: *images are older than the code* | `idp-build` is still running or failed: open **Actions** of the project |
 | `/call-payments` answers *500* or *503* | the log of `orders`; is the called service in http://localhost:18500, and is it green? |
