@@ -57,6 +57,8 @@ export interface GoldenPath {
 export interface Module {
   metadata: { name: string; version: string; description: string };
   appliesWhen?: Record<string, string[]>;
+  /** Optional parts of the company standards that must be filled in. */
+  needs?: 'jfrog'[];
   requires?: string[];
   conflicts?: string[];
   provides?: string[];
@@ -74,6 +76,8 @@ export interface Module {
 export interface Standards {
   metadata: { version: string };
   github: { organization: string };
+  /** Missing when the company has no JFrog. */
+  jfrog?: { host: string; repository: string; provider: string };
   required: string[];
   settings: Record<
     string,
@@ -129,6 +133,7 @@ export interface ResolvedProject {
   services: ResolvedService[];
   environments: { name: string; replicas: number }[];
   github: Standards['github'];
+  jfrog?: Standards['jfrog'];
   modules: Module[];
   slots: Record<string, unknown[] | Record<string, unknown>>;
   values: Record<string, string>;

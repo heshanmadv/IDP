@@ -71,20 +71,29 @@ export function loadPlatform(files: FileMap, commit: string): Platform {
         problems.push(`${where}: unknown module "${name}"`);
       }
     }
-    for (const [option, { default: value, allowed }] of Object.entries(
-      gp.options,
-    )) {
+    for (const [option, offer] of Object.entries(gp.options)) {
+      const { default: value, allowed } = offer;
       if (!allowed.includes(value)) {
         problems.push(`${where}: default of "${option}" is not in "allowed"`);
       }
       // Never offer something that the platform cannot create.
-      for (const v of allowed.filter(a => a !== 'none')) {
-        const supports = ({ appliesWhen: when }: Module) =>
-          when?.[option]?.includes(v) &&
-          (when.target?.includes(gp.fits.target) ?? true);
-        if (!allModules.some(supports)) {
+      offer.allowed = allowed.filter(v => {
+        if (v === 'none') return true;
+        const supporting = allModules.filter(
+          ({ appliesWhen: when }) =>
+            when?.[option]?.includes(v) &&
+            (when.target?.includes(gp.fits.target) ?? true),
+        );
+        if (!supporting.length) {
           problems.push(`${where}: no module supports ${option} "${v}"`);
         }
+        // For example JFrog, when the company has none.
+        return supporting.every(m => (m.needs ?? []).every(k => standards[k]));
+      });
+      if (allowed.includes(value) && !offer.allowed.includes(value)) {
+        problems.push(
+          `${where}: default of "${option}" needs more in standards/company.yaml`,
+        );
       }
     }
   }

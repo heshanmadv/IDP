@@ -277,7 +277,7 @@ The architecture follows the reference architecture in the preprint
 |---|---|---|
 | Developer Control | Backstage, `idp.yaml`, Score files | Portal exists, the rest is planned |
 | Integration and Delivery | Engine (the paper's orchestrator), GitHub Actions, GHCR, Argo CD | Tools exist, the engine is planned |
-| Resource | Kubernetes, VM, PostgreSQL | Kubernetes and project databases exist, VM code is ready |
+| Resource | Kubernetes, VM, PostgreSQL | Kubernetes, VM and project databases exist |
 | Observability | Prometheus and Grafana, later Loki and Tempo | Metrics exist, logs and traces are planned |
 | Security | Image scan, approval gate, Sealed Secrets, team permissions, Kyverno | Sign-in and access rules exist, the rest is planned |
 | AI | Left out for now | Not planned |
@@ -332,7 +332,7 @@ The same input must always give the same files. So passwords are never created i
 |---|---|
 | `spring-boot` | Maven project, one folder per service, a test, health endpoint, Dockerfile |
 | `target-kubernetes` | Deployment, Service, health checks, limits, Kustomize files |
-| `registry-ghcr` | Login, build and push steps in the workflow |
+| `registry-ghcr`, `registry-jfrog` | Image names, login and push steps in the workflow |
 | `image-scan` | Trivy step; the build fails on critical problems that have a fix |
 
 The Dockerfile builds Java inside Docker, so Java and Maven are not needed on the laptop.
@@ -380,8 +380,8 @@ Build in this order, one at a time:
 | 1 ✅ | Matcher and `idp recommend` | Correct path and reason for each example |
 | 2 ✅ | `monitoring` modules: none, basic, full | Service appears in Prometheus; nothing is created for `none` |
 | 3 ✅ | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
-| 4 (code ready) | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
-| 5 | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |
+| 4 ✅ | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
+| 5 (built) | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |
 | 6 | `consul` module, last | Two services find each other through Consul |
 
 ### Database decisions
@@ -401,6 +401,14 @@ Build in this order, one at a time:
 - **An unhealthy commit is remembered**, so that it does not interrupt the application every 2 minutes.
 - **A module can depend on the target**, for example `appliesWhen: { monitoring: [basic], target: [vm] }`. The same option can
   then mean different files on Kubernetes and on a VM.
+
+### JFrog decisions
+
+- **No JFrog password in GitHub.** GitHub proves which repository is running (OpenID Connect), and JFrog returns a token for a
+  few minutes. Shared secrets of an organization do not reach private repositories on GitHub Free anyway.
+- **The company switches it on**, with one `jfrog:` line in the standards. Until then no golden path offers it, because
+  the platform must never offer something that it cannot create. A module asks for this with `needs: [jfrog]`.
+- **The registry module also sets the permissions of the build job**, so a JFrog project may not write GitHub packages.
 
 ### Monitoring levels
 

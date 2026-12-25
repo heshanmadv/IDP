@@ -9,6 +9,17 @@
     "kind": { "const": "Standards" },
     "metadata": { "type": "object", "additionalProperties": false, "required": ["version"], "properties": { "version": { "type": "string" } } },
     "github": { "type": "object", "additionalProperties": false, "required": ["organization"], "properties": { "organization": { "type": "string" } } },
+    "jfrog": {
+      "description": "Where projects with \"registry: jfrog\" store their images.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "repository", "provider"],
+      "properties": {
+        "host": { "description": "Without https://", "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$" },
+        "repository": { "description": "Key of the Docker repository.", "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "provider": { "description": "Provider name of the OpenID Connect integration for GitHub.", "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
+      }
+    },
     "required": { "description": "Every project gets a module that provides these.", "type": "array", "items": { "type": "string" } },
     "settings": {
       "type": "object",

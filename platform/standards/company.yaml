@@ -5,6 +5,9 @@ metadata: { version: 1.0.0 }
 
 github: { organization: Adaptive-idp }
 
+# The company's JFrog. Without this line, no golden path offers "registry: jfrog".
+# jfrog: { host: example.jfrog.io, repository: docker-local, provider: github }
+
 # A project without these is refused.
 # Add "monitoring" and no team can choose "monitoring: none" any more.
 required: [image-scan, health-checks]

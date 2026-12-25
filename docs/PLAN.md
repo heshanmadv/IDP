@@ -82,7 +82,7 @@ Step-by-step commands: **[setup/phase-0-wsl2.md](setup/phase-0-wsl2.md)**.
 | GitHub **OAuth App** | ✅ | "Sign in with GitHub" | Free |
 | GitHub Container Registry (GHCR) | Phase 9+ | Store the portal Docker image | Free for public, generous for private |
 | Cloud provider (AWS / Azure / GCP) | ❌ Not needed for Phases 0–14 | Hosting for a company | See §6 |
-| JFrog | Optional (Phase 14, A2) | Real test of the JFrog registry option | Check when needed |
+| JFrog | Optional (Phase 14, A2) | Real test of the JFrog registry option | 14-day trial of JFrog Cloud, check before use |
 
 ### 2.3 Knowledge you'll use
 
@@ -236,7 +236,7 @@ a golden path, the developer changes the options, and the platform creates the p
 |---|---|---|
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
-| A2 (`idp recommend`, monitoring and database ready; VM code ready, not deployed yet) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
+| A2 (`idp recommend`, monitoring, database and VM ready; JFrog built, not tested with a real account; Consul open) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
@@ -320,5 +320,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A2: deploy `billing` with the
-[golden path guide](setup/phase-14-golden-paths.md#java-monolith-on-a-vm-a2), then add the JFrog registry option.
+Phase 14, milestone A2: add Consul, the last option. JFrog is built and waits for an account, see the
+[golden path guide](setup/phase-14-golden-paths.md#jfrog-instead-of-ghcr-a2).

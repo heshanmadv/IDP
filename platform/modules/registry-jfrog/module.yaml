@@ -1,0 +1,39 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: registry-jfrog
+  version: 1.0.0
+  description: Stores images in the company's JFrog Artifactory.
+appliesWhen: { registry: [jfrog] }
+needs: [jfrog]
+requires: [github-actions]
+values:
+  image.prefix: '<< jfrog.host >>/<< jfrog.repository >>'
+contributes:
+  # GitHub proves to JFrog which repository is running, so no JFrog password is stored in GitHub.
+  ci.permissions: { id-token: write }
+  ci.publish:
+    - name: Get a short-lived JFrog token
+      id: jfrog
+      if: github.event_name == 'push'
+      # v5.3.7
+      uses: jfrog/setup-jfrog-cli@6675b0cafba62cbd35fa7ea400b8add57b450719
+      env:
+        JF_URL: https://<< jfrog.host >>
+      with:
+        oidc-provider-name: << jfrog.provider >>
+        disable-job-summary: 'true'
+        disable-auto-build-publish: 'true'
+        disable-auto-evidence-collection: 'true'
+    - name: Sign in to the registry
+      if: github.event_name == 'push'
+      env:
+        JFROG_USER: ${{ steps.jfrog.outputs.oidc-user }}
+        JFROG_TOKEN: ${{ steps.jfrog.outputs.oidc-token }}
+      run: echo "$JFROG_TOKEN" | docker login << jfrog.host >> -u "$JFROG_USER" --password-stdin
+    - name: Publish the image
+      if: github.event_name == 'push'
+      run: docker push "$IMAGE"
+  # Created in each team namespace by scripts/server/add-jfrog-login.sh
+  kubernetes.imagePullSecrets:
+    - name: idp-registry-jfrog

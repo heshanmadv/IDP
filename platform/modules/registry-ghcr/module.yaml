@@ -2,13 +2,14 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: registry-ghcr
-  version: 1.0.1
+  version: 1.0.2
   description: Stores images in the GitHub Container Registry.
 appliesWhen: { registry: [ghcr] }
 requires: [github-actions]
 values:
   image.prefix: 'ghcr.io/<< github.organization | lower >>'
 contributes:
+  ci.permissions: { packages: write }
   ci.publish:
     - name: Sign in to the registry
       if: github.event_name == 'push'

@@ -8,5 +8,6 @@ metadata:
 fits: { language: java, architecture: monolith, target: vm }
 modules: [spring-boot, target-vm, github-actions, backstage]
 options:
-  registry: { default: ghcr, allowed: [ghcr] }
+  # jfrog is offered only when platform/standards/company.yaml has the company's JFrog.
+  registry: { default: ghcr, allowed: [ghcr, jfrog] }
   monitoring: { default: basic, allowed: [none, basic] }

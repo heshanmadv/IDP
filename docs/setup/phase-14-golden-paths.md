@@ -23,6 +23,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/vm/` | installs and runs the deployment script of a VM |
 | `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
+| `scripts/server/add-jfrog-login.sh` | gives the cluster read access to images in JFrog |
 
 ## Commands
 | Command | What it does |
@@ -281,6 +282,54 @@ A script on the VM, `~/idp-vm/deploy.sh`, runs every 2 minutes and reads the sam
 - The tokens are in `~/idp-vm`, readable only by your user and administrators. To stop everything, delete the line in
   `crontab -e`.
 
+## JFrog instead of GHCR (A2)
+A team chooses where its images are stored: `registry: ghcr` (default) or `registry: jfrog`. This works on Kubernetes and
+on a VM. JFrog is offered only after the company's JFrog is written in `platform/standards/company.yaml`.
+
+| | GHCR | JFrog |
+|---|---|---|
+| Image name | `ghcr.io/adaptive-idp/<project>-<service>` | `<company>.jfrog.io/docker-local/<project>-<service>` |
+| How the build signs in | GitHub's own token | a JFrog token for a few minutes; no password is stored in GitHub |
+| How the cluster or VM signs in | classic token | a JFrog user that may only read |
+
+**Set up once** (needs a JFrog account; `Administration` in JFrog has all of these pages)
+
+1. **JFrog:** create a *local* repository of type Docker with the key `docker-local`.
+2. **JFrog:** create a group `idp-build` that may read and deploy to `docker-local`, and a user `idp-reader` that may only
+   read it. Create an access token for `idp-reader`.
+3. **JFrog, General Management -> Manage Integrations -> New Integration -> OpenID Connect:** provider name `github`,
+   provider type GitHub, organization `Adaptive-idp`. Then add an identity mapping: token scope *Group* `idp-build`,
+   expiration 10 minutes, and these claims, so that only the branch `main` of your repositories can publish:
+   ```json
+   { "repository": "Adaptive-idp/*", "ref": "refs/heads/main" }
+   ```
+4. **Laptop:** in `platform/standards/company.yaml`, remove the `#` before `jfrog:` and write your own address. Commit and push.
+5. **Laptop, then server, for Kubernetes:** type `idp-reader` and its token. Repeat it when a team is added.
+   ```bash
+   cd ~/projects/IDP && scp scripts/server/add-jfrog-login.sh <user>@<server>:~/idp/
+   ```
+   ```bash
+   bash ~/idp/add-jfrog-login.sh <company>.jfrog.io
+   ```
+6. **Server, for the VM:** type the same user and token.
+   ```bash
+   DOCKER_CONFIG=~/idp-vm/docker docker login <company>.jfrog.io
+   ```
+
+**Move a project to JFrog**
+
+1. **Laptop:** change the option, then create the files again.
+   ```bash
+   cd ~/projects && sed -i 's/registry: ghcr/registry: jfrog/' billing/idp.yaml && ./IDP/scripts/idp.sh render billing && ./IDP/scripts/idp.sh check billing
+   ```
+2. Commit, push, wait for `idp-build` and approve as before. The old version keeps running until then.
+
+**Limits**
+
+- Not tested with a real JFrog account yet. The created files and the scripts are tested.
+- Every project can write to the whole of `docker-local`, so one team could replace an image of another. A company should use
+  one JFrog repository per team.
+
 ## Change an existing project
 This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 
@@ -316,7 +365,9 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | `team-projects` shows *authentication required* | the fine-grained token, step 6 of the setup |
 | `idp-build`: *denied* in *Publish the image* | the log says *Mounted from github/...*: run `idp.sh render` with the newest platform and push; otherwise **Package creation** in step 1 of the setup |
 | `CreateContainerConfigError` | the password was not decrypted: `kubectl get sealedsecrets -n team-orders` shows the reason |
-| `ImagePullBackOff` | the classic token; is the package in the organization? |
+| `ImagePullBackOff` | the classic token; is the package in the organization? With JFrog: run `add-jfrog-login.sh` again |
+| `jfrog` *is not offered* | `platform/standards/company.yaml` has no `jfrog:` line |
+| `idp-build` fails in *Get a short-lived JFrog token* | the provider name, organization or claims in JFrog, step 3 of its setup |
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |

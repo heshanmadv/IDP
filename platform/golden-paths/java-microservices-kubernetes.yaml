@@ -9,6 +9,7 @@ fits: { language: java, architecture: microservices, target: kubernetes }
 modules: [spring-boot, target-kubernetes, github-actions, backstage]
 # An option value (except "none") needs a module, or the engine refuses to load this file.
 options:
-  registry: { default: ghcr, allowed: [ghcr] }
+  # jfrog is offered only when platform/standards/company.yaml has the company's JFrog.
+  registry: { default: ghcr, allowed: [ghcr, jfrog] }
   database: { default: none, allowed: [none, postgres] }
   monitoring: { default: basic, allowed: [none, basic, full] }

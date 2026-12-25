@@ -19,6 +19,7 @@ import {
   planRemovals,
   ProjectSource,
   readFolder,
+  recommend,
   render,
   resolveProject,
   writeLock,
@@ -128,7 +129,7 @@ describe('wrong input is refused with a clear message', () => {
   it.each([
     ['idp.yaml', 'name: online-orders', 'name: Online_Orders', 'metadata.name'],
     ['idp.yaml', 'target: kubernetes', 'target: vm', 'you asked for "vm"'],
-    ['idp.yaml', 'registry: ghcr', 'registry: jfrog', 'not offered'],
+    ['idp.yaml', 'registry: ghcr', 'registry: nexus', 'not offered'],
     ['idp.yaml', 'registry: ghcr', 'cache: redis', 'no option "cache"'],
     ['idp.yaml', 'database: postgres', 'database: none', 'asks for a database'],
     ['idp.yaml', '@1.2.0', '@1.1.0', 'now version 1.2.0'],
@@ -604,14 +605,133 @@ describe('monolith on a VM', () => {
   });
 });
 
+describe('JFrog', () => {
+  const COMPANY = 'standards/company.yaml';
+  const JFROG =
+    'jfrog: { host: acme.jfrog.io, repository: docker-local, provider: github }';
+  /** Independent of what the real company file says. */
+  const company = (jfrog: string) => {
+    const text = platformFiles.get(COMPANY)!.replace(/^jfrog:.*\n/m, '');
+    return loadPlatform(
+      new Map(platformFiles).set(COMPANY, `${text}${jfrog}\n`),
+      'test',
+    );
+  };
+  const acme = company(JFROG);
+  const orders = create(
+    edit(input, 'idp.yaml', 'registry: ghcr', 'registry: jfrog'),
+    acme,
+  );
+  const IMAGE = 'acme.jfrog.io/docker-local/online-orders-orders';
+
+  it('is offered only when the company has one', () => {
+    const none = company('');
+    expect(
+      problems(() =>
+        resolveProject(
+          edit(input, 'idp.yaml', 'registry: ghcr', 'registry: jfrog'),
+          none,
+        ),
+      ),
+    ).toContain('"jfrog" is not offered');
+    const needs = {
+      requirements: {
+        language: 'java',
+        architecture: 'monolith',
+        target: 'vm',
+      },
+      options: { registry: 'jfrog' },
+    };
+    expect(recommend(needs, none).best).toEqual([]);
+    expect(recommend(needs, acme).best[0].options.registry).toBe('jfrog');
+  });
+
+  it('is not the default when the company has none', () => {
+    const files = edit(
+      platformFiles,
+      'golden-paths/java-monolith-vm.yaml',
+      'default: ghcr',
+      'default: jfrog',
+    );
+    files.set(COMPANY, files.get(COMPANY)!.replace(/^jfrog:.*\n/m, ''));
+    expect(problems(() => loadPlatform(files, 'x'))).toContain(
+      'default of "registry" needs more',
+    );
+  });
+
+  it.each(['https://acme.jfrog.io', 'acme.jfrog.io/docker', 'acme'])(
+    'refuses the address %s',
+    host => {
+      expect(
+        problems(() => company(JFROG.replace('acme.jfrog.io', host))),
+      ).toContain('host');
+    },
+  );
+
+  it('is used everywhere, and GHCR nowhere', () => {
+    expect(orders.get(ORDERS)).toContain(`image: ${IMAGE}\n`);
+    expect(orders.get(ORDERS)).toContain('- name: idp-registry-jfrog\n');
+    expect(orders.get(VERSIONS)).toContain(`name: ${IMAGE}\n`);
+    const withGhcr = [...orders].filter(
+      ([name, text]) => name !== LOCK_FILE && /ghcr|GITHUB_TOKEN/.test(text),
+    );
+    expect(withGhcr).toEqual([]);
+    expect(checkProject(orders, acme)).toEqual([]);
+  });
+
+  it('signs in without a stored password, after the scan', () => {
+    const { permissions, env, steps } = parse(orders.get(WORKFLOW)!).jobs.image;
+    expect(permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    expect(env.IMAGE).toMatch(/^acme\.jfrog\.io\/docker-local\/online-orders-/);
+    expect(steps.slice(2).map((s: { name: string }) => s.name)).toEqual([
+      'Scan the image',
+      'Get a short-lived JFrog token',
+      'Sign in to the registry',
+      'Publish the image',
+    ]);
+    // A pull request only builds and scans.
+    for (const step of steps.slice(3)) {
+      expect(step.if).toBe("github.event_name == 'push'");
+    }
+    expect(steps[3].env.JF_URL).toBe('https://acme.jfrog.io');
+    expect(orders.get(WORKFLOW)).not.toContain('secrets.');
+  });
+
+  it('needs a new build after a project moves to it', () => {
+    const built = edit(project, VERSIONS, 'not-built-yet', BUILT);
+    const moved = create(
+      edit(built, 'idp.yaml', 'registry: ghcr', 'registry: jfrog'),
+      acme,
+    );
+    expect(moved.get(VERSIONS)).toContain('not-built-yet');
+    expect(moved.get(VERSIONS)).not.toContain(BUILT);
+  });
+
+  it('works on a VM too', () => {
+    const files = create(
+      edit(
+        readFolder(path.join(root, 'examples/billing/input')),
+        'idp.yaml',
+        'registry: ghcr',
+        'registry: jfrog',
+      ),
+      acme,
+    );
+    expect(files.get('deploy/vm/compose.yaml')).toContain(
+      'image: acme.jfrog.io/docker-local/billing-app:${IDP_VERSION:?}',
+    );
+    expect(checkProject(files, acme)).toEqual([]);
+  });
+});
+
 describe('platform data', () => {
   it.each([
     ['standards/company.yaml', 'image-scan,', 'audit,', 'provides "audit"'],
     [
       'golden-paths/java-microservices-kubernetes.yaml',
-      'allowed: [ghcr]',
       'allowed: [ghcr, jfrog]',
-      'no module supports registry "jfrog"',
+      'allowed: [ghcr, jfrog, nexus]',
+      'no module supports registry "nexus"',
     ],
     [
       'modules/image-scan/module.yaml',

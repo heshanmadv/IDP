@@ -2,9 +2,10 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: github-actions
-  version: 1.0.0
+  version: 1.1.0
   description: Tests, builds and publishes the image of each service, then records its version.
 slots:
+  ci.permissions: map # what the job that publishes may do
   ci.scan: list # steps that must pass before publishing
   ci.publish: list # steps that push the image
 files:

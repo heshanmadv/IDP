@@ -129,6 +129,7 @@ export function resolveProject(
     options,
     settings,
     github: standards.github,
+    jfrog: standards.jfrog,
   };
   const values: Record<string, string> = {};
   for (const m of modules) {
