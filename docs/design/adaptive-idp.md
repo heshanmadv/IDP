@@ -1,6 +1,6 @@
 # Adaptive golden paths: design
 
-> Status: **A1 is built, A2 is in progress (section 10).** It is Phase 14 of the [master plan](../PLAN.md).
+> Status: **A1 and A2 are built, A3 is in progress (section 11).** It is Phase 14 of the [master plan](../PLAN.md).
 
 ## 1. Problem and goal
 
@@ -15,13 +15,15 @@ options, and the platform creates a working project.
 ```text
 Requirements (portal form)
    -> Matcher          recommends a golden path, with reasons (rules, no AI)
-   -> Developer        accepts it or picks another, and changes options
+   -> Developer        sees what it includes, then accepts it or changes the needs
    -> Engine           checks rules, selects modules, creates files
    -> GitHub           new repository, or a pull request for an existing one
    -> GitHub Actions   test, build, scan, push the image
    -> Approval gate    checks the company rules again
    -> Deployment       Argo CD to Kubernetes, or Docker Compose on a VM
 ```
+
+A later change takes the same way, starting with a pull request (section 11).
 
 Test of success: **three teams get three different projects from two golden paths, without anyone writing deployment files.**
 
@@ -170,8 +172,8 @@ IDP/
     examples/                        orders, payments, billing + expected files
   portal/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
-    plugins/golden-path-backend/     NEW: list, recommend and preview API
-    plugins/golden-path/             NEW: form fields for the portal
+    plugins/golden-path-backend/     NEW: preview API and approval gate
+    plugins/golden-path/             NEW: preview page in the forms
     packages/backend/src/createProject.ts    NEW: action for the form
   deploy/argocd/
     projects/                        NEW: one permission boundary per team
@@ -443,52 +445,88 @@ Run them one or two at a time on the server, because the cluster is limited to a
 
 ### Order
 
-| Step | Content |
-|---|---|
-| 1 (built) | The form creates the project: `templates/adaptive-project` and `portal/packages/backend/src/createProject.ts` |
-| 2 | The approval gate runs by itself |
-| 3 | Kubernetes tab on the service page |
-| 4 | Recommendation with reasons and a file preview inside the form |
-| 5 | Node.js as a golden path; remove `templates/nodejs-service` |
+| Step | Content | Done when |
+|---|---|---|
+| 1 ✅ | The form creates the project | A project is created from the portal |
+| 2 (next) | **See before you create:** golden path, reasons, contents and files | The developer sees all of it, and nothing exists on GitHub yet |
+| 3 | The approval gate runs by itself | A green build is deployed without a command |
+| 4 | Kubernetes tab on the service page | The page shows the pods and the golden path |
+| 5 | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
+| 6 | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
 
-Decisions for step 1:
+Why this order: the preview comes first because a developer must not create something unseen, and step 5 shows its changes
+with the same parts. The gate comes before the change form, because every change also needs an approval.
+
+### Create a project
+
+```text
+Page 1  Project       name, description, team, system
+Page 2  Needs         language, architecture, options, services
+Page 3  Golden path   best match, why, what it includes, your changes, fixed rules,
+                      memory, files to be created, and why the others do not fit
+Page 4  Review        Create, or go back and change the needs
+```
 
 - **The backend chooses the golden path**, with the engine of the command line. The form only asks for needs.
-- **The form is a plain template.** It repeats the choices of the golden paths, and a test compares both.
+- **The preview runs the same code as the creation**, so both give the same files. Encrypted passwords are the one
+  exception, because they are new each time: the preview lists the file without its content.
+- **The developer decides.** When several golden paths fit, the developer picks one. The choice goes to the creation step,
+  which stops when that golden path has a new version by then.
+- **No match is an answer too:** the page says what does not fit, and *Next* stays blocked.
+- **The form repeats the choices of the golden paths**, and a test compares both.
 - **The portal reads `platform/` from GitHub** for each project, and writes that commit into `idp.lock`.
+
+### Change a project
+
+Every change is a pull request in the project's repository. The portal never changes a running project directly.
+
+| Change | Way |
+|---|---|
+| Application code | Clone, change, pull request |
+| Options, new service, new database | The form *Change project*, or `idp.yaml` with `idp.sh render`. Both give the same result. |
+| Remove a service or a database | Only by hand, because data can be lost |
+| Another language, architecture or target | A new project |
+| New golden path version | A5 |
+
+```text
+Page 1  Project       choose one of your team's projects
+Page 2  Changes       the current choices, ready to edit
+Page 3  Preview       files to add, update, remove; edited files that are kept
+Page 4  Review        Open pull request
+   -> the build tests the pull request
+   -> the team reviews and merges it
+   -> the gate approves the new commit, and it is deployed
+```
+
+- **Edited files are kept**, with the rules of `idp render`. The pull request lists them, because the team may have to add
+  the change by hand.
+- **Only `idp.yaml` and `score/` say what the project wants.** The form changes these two and lets the engine do the rest.
+- **A project with an older golden path version is refused** with a clear message until A5 can update it.
+- **Only the team of the project, or the platform team, may do it.** The team comes from the catalog, not from the form.
 
 ### Code
 
-| Part | Work |
-|---|---|
-| `golden-path-backend` | `GET /golden-paths`, `POST /recommend`, `POST /preview`; the scheduled approval gate |
-| `golden-path` (frontend) | Recommendation cards, option fields, file preview |
-| `createProject.ts` in the backend (built) | `idp:create-project` checks the team and creates the files |
-| `templates/adaptive-project/template.yaml` (built) | The new form |
-| `permissionPolicy.ts` + test | Only a member of the chosen team (or the platform team) may create a project for it |
-| `portal/app-config*.yaml` | Location of `platform/` (built); Kubernetes connection |
-| `deploy/k8s/portal/` | Read-only service account for the Kubernetes tab |
-
-### The form
-
-```text
-Page 1  Requirements   language, architecture, target, needs
-Page 2  Golden path    best match + reason + others     [choose]
-Page 3  Options        registry, discovery, database, monitoring
-Page 4  Project        name, owner, services
-Page 5  Preview        files to be created, rules applied
-        Create
-```
+| Part | Work | Step |
+|---|---|---|
+| `createProject.ts` in the backend, `templates/adaptive-project` | `idp:create-project` checks the team and creates the files; the form | 1 ✅ |
+| `plugins/golden-path-backend` | `POST /preview`: golden path, reasons, contents, files | 2 |
+| `plugins/golden-path` (frontend) | Form page that shows the preview | 2 |
+| `plugins/golden-path-backend` | Scheduled approval gate; its result for each project | 3 |
+| `portal/app-config*.yaml`, `deploy/k8s/portal/` | Kubernetes connection with a read-only service account | 4 |
+| `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 |
+| Action `idp:change-project`, `templates/change-project` | Opens the pull request | 5 |
 
 The team check must happen in the backend action, not only in the form, because a form can be bypassed.
 
 ### Done when
+- The developer sees the golden path, the reasons and the files before anything is created.
 - Filling in the form ends with a running service.
 - The service page shows its pods and its golden path.
-- A user cannot create a project for another team.
+- A user cannot create or change a project of another team.
 - The gate deploys a correct change without manual work, and shows the reason when it stops one.
+- A change in the portal opens a pull request, and a file that the team edited is still the same after it.
 
-Then add Node.js as a module and golden path, remove `templates/nodejs-service`, and update the three config files that list it: `app-config.yaml`, `app-config.compose.yaml` and `app-config.cluster.yaml`.
+Step 6 also updates the three config files that list `templates/nodejs-service`: `app-config.yaml`, `app-config.compose.yaml` and `app-config.cluster.yaml`.
 
 ## 12. A4: existing projects
 
@@ -497,11 +535,16 @@ Then add Node.js as a module and golden path, remove `templates/nodejs-service`,
 3. It suggests an `idp.yaml` and a golden path. The developer corrects it.
 4. It opens a pull request with **only missing files**. Existing files are never replaced; differences are listed in the pull request text.
 
+The pull request part comes from A3, step 5.
+
 Code: `golden-path-engine/src/adopt.ts`, action `idp:adopt`, template `templates/adopt-project`.
 
 **Done when:** a pull request is open on a copy of a real older Java project, and its build passes.
 
 ## 13. A5: safe updates
+
+In A3 a team changes **its own** project. Here the platform team changes a rule or a golden path, and **every affected
+project** gets a pull request.
 
 | File state | Action |
 |---|---|
@@ -542,7 +585,8 @@ Code: `golden-path-engine/src/update.ts`, action `idp:update`, template `templat
 | Manifest check | Kubernetes accepts the files |
 | Rule tests | A removed scan, health check or limit is found, for both targets |
 | Update tests | Normal files edited by a team are never overwritten |
-| Permission tests | A team cannot create for another team |
+| Preview test | The preview lists exactly the files that are then created |
+| Permission tests | A team cannot create or change a project of another team |
 
 Not every possible combination is tested. We test the three example teams, plus each option by itself.
 

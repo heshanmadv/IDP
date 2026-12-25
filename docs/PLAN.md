@@ -237,10 +237,21 @@ a golden path, the developer changes the options, and the platform creates the p
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 (form built, not deployed yet) | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
+| A3 (step 1 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
+
+**Steps of A3**, one at a time ([details](design/adaptive-idp.md#11-a3-use-it-from-the-portal)):
+
+| Step | Work |
+|---|---|
+| 1 ✅ | Form *New project* creates the repository |
+| 2 (next) | The form shows the golden path, the reasons, the contents and the files **before** it creates anything |
+| 3 | Automatic approval: a green build is deployed without a command |
+| 4 | Kubernetes tab: the service page shows its pods |
+| 5 | Form *Change project* opens a pull request, for example to add Consul or a service |
+| 6 | Node.js as a golden path; the old Node.js template is removed |
 
 ### Not planned
 AI features, FinOps, approvals, Tech Radar, scorecards, PagerDuty and Slack bots. They don't make the platform
@@ -308,17 +319,18 @@ Recommendation: choose the cloud the company or university already uses.
 | 5 | **CI visibility** | The service page shows its latest GitHub Actions runs | Built |
 | 6 | **Access rules** | Only the owner can unregister a component | Built |
 | 7 | **GitOps and monitoring of the portal** | A push deploys the portal; an alert fires when it is down | Built |
-| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built |
+| 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built (in the form: A3, step 2) |
 | 9 | **Options per project** | One team uses Consul and a database, another one does not | Built |
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Planned (A3) |
-| 11 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
-| 12 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
-| 13 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built (automatic in A3) |
-| 14 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
+| 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | By command; from the portal planned (A3) |
+| 12 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
+| 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
+| 14 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built (automatic in A3) |
+| 15 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
 
 ---
 
 ## 8. Next step
 
-Phase 14, milestone A3: deploy the portal with the form *New project* and create a project with it, see the
-[golden path guide](setup/phase-14-golden-paths.md#create-a-project-from-the-portal-a3). Then the automatic approval gate.
+Phase 14, milestone A3, step 2: the form *New project* shows the golden path before it creates anything, see the
+[design](design/adaptive-idp.md#11-a3-use-it-from-the-portal).
