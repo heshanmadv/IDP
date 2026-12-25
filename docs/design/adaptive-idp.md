@@ -382,7 +382,7 @@ Build in this order, one at a time:
 | 3 ✅ | Sealed Secrets and `postgres` module | Service connects to its database; Git contains no readable password |
 | 4 ✅ | `target-vm` and golden path `java-monolith-vm` | The VM script deploys an approved commit, and returns to the old version when the new one is unhealthy |
 | 5 (built) | `registry-jfrog` module | Generated files are correct; a real push needs a JFrog account |
-| 6 | `consul` module, last | Two services find each other through Consul |
+| 6 (built) | `consul` module, last | Two services find each other through Consul |
 
 ### Database decisions
 
@@ -401,6 +401,15 @@ Build in this order, one at a time:
 - **An unhealthy commit is remembered**, so that it does not interrupt the application every 2 minutes.
 - **A module can depend on the target**, for example `appliesWhen: { monitoring: [basic], target: [vm] }`. The same option can
   then mean different files on Kubernetes and on a VM.
+
+### Consul decisions
+
+- **Applications read, the platform writes.** Consul's own catalog sync copies the Kubernetes Services that ask for it, with
+  their readiness. The usual way, where every application registers itself, would need one token per project, or would let
+  any application pose as another.
+- **No service mesh.** It would add a proxy to every pod, too much for this cluster.
+- **A stopping copy keeps answering for 15 seconds**, longer than Consul and the callers need to notice it.
+- **Installed for everyone, used only on request.** Without `discovery: consul`, a project contains nothing of it.
 
 ### JFrog decisions
 

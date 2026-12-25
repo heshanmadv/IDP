@@ -724,6 +724,93 @@ describe('JFrog', () => {
   });
 });
 
+describe('Consul', () => {
+  const CLIENT =
+    'services/orders/src/main/java/com/example/onlineorders/orders/ServiceClient.java';
+  const SYNC = 'consul.hashicorp.com/service-sync';
+  const withConsul = create(
+    edit(
+      input,
+      'idp.yaml',
+      'database: postgres',
+      'database: postgres, discovery: consul',
+    ),
+  );
+  const [deployment, service] = (withConsul.get(ORDERS) ?? '')
+    .split('\n---\n')
+    .map(text => parse(text, { merge: true }));
+
+  it('publishes the services and lets applications only read', () => {
+    expect(service.metadata.annotations).toEqual({ [SYNC]: 'true' });
+    const settings = withConsul.get(
+      'services/orders/src/main/resources/idp.properties',
+    );
+    expect(settings).toContain('consul.discovery.register=false\n');
+    // Off in tests and on a laptop, on in the cluster.
+    expect(settings).toContain('spring.cloud.consul.enabled=false\n');
+    expect(deployment.spec.template.spec.containers[0].env).toContainEqual({
+      name: 'SPRING_CLOUD_CONSUL_ENABLED',
+      value: 'true',
+    });
+    expect(checkProject(withConsul, platform)).toEqual([]);
+  });
+
+  it('stops a copy only after the callers know it', () => {
+    const { spec } = deployment.spec.template;
+    const [, seconds] = spec.containers[0].lifecycle.preStop.exec.command;
+    // Spring Boot then needs up to 30 seconds to finish open requests.
+    expect(spec.terminationGracePeriodSeconds).toBeGreaterThan(
+      Number(seconds) + 30,
+    );
+  });
+
+  it('leaves nothing behind when it is switched off', () => {
+    expect(withConsul.has(CLIENT)).toBe(true);
+    const off = create(
+      edit(withConsul, 'idp.yaml', 'discovery: consul', 'discovery: none'),
+    );
+    const left = [...off].filter(
+      ([name, text]) => name !== 'idp.yaml' && /consul/i.test(text),
+    );
+    expect(left).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the name of another service',
+      withConsul,
+      `${SYNC}: "true"`,
+      `${SYNC}: "true"\n    consul.hashicorp.com/service-name: billing`,
+    ],
+    [
+      'a service of a project without Consul',
+      project,
+      'kind: Service\nmetadata:',
+      `kind: Service\nmetadata:\n  annotations: { ${SYNC}: "true" }`,
+    ],
+  ])('check refuses %s', (_, files, from, to) => {
+    expect(
+      checkProject(edit(files, ORDERS, from, to), platform).join('\n'),
+    ).toContain('must not set "consul.hashicorp.com/');
+  });
+
+  it('check refuses another service that a team adds', () => {
+    const files = edit(
+      withConsul,
+      'deploy/k8s/extra/kustomization.yaml',
+      'resources: []',
+      'resources: [other.yaml]',
+    );
+    files.set(
+      'deploy/k8s/extra/other.yaml',
+      `kind: Service\nmetadata: { name: billing-app, annotations: { ${SYNC}: "true" } }\n`,
+    );
+    expect(checkProject(files, platform).join('\n')).toContain(
+      'Service billing-app must not set',
+    );
+  });
+});
+
 describe('platform data', () => {
   it.each([
     ['standards/company.yaml', 'image-scan,', 'audit,', 'provides "audit"'],

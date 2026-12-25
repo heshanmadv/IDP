@@ -11,5 +11,6 @@ modules: [spring-boot, target-kubernetes, github-actions, backstage]
 options:
   # jfrog is offered only when platform/standards/company.yaml has the company's JFrog.
   registry: { default: ghcr, allowed: [ghcr, jfrog] }
+  discovery: { default: none, allowed: [none, consul] }
   database: { default: none, allowed: [none, postgres] }
   monitoring: { default: basic, allowed: [none, basic, full] }

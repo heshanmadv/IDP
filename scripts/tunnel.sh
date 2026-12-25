@@ -18,17 +18,19 @@ fwd idp        portal             7007:7007
 fwd argocd     argocd-server      18080:443
 fwd monitoring monitoring-grafana 18030:80
 fwd monitoring kps-prometheus     18090:9090
+fwd consul     consul-ui          18500:80
 echo "Portal      http://localhost:7007"
 echo "Argo CD     https://localhost:18080"
 echo "Grafana     http://localhost:18030"
 echo "Prometheus  http://localhost:18090"
+echo "Consul      http://localhost:18500"
 echo "Ctrl+C to close."
 wait
 '
 
 # keep-alives stop idle connections from being dropped ("Broken pipe")
 opts=(-t -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
-for port in 7007 18080 18030 18090; do
+for port in 7007 18080 18030 18090 18500; do
   opts+=(-L "127.0.0.1:${port}:127.0.0.1:${port}")
 done
 

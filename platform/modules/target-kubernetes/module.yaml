@@ -2,7 +2,7 @@ apiVersion: idp/v1
 kind: Module
 metadata:
   name: target-kubernetes
-  version: 1.1.0
+  version: 1.2.0
   description: Kubernetes files (Kustomize) that Argo CD deploys.
 provides: [health-checks]
 conflicts: [target-vm]
@@ -11,6 +11,8 @@ values:
   versions.key: 'newTag: '
 slots:
   kubernetes.imagePullSecrets: list # { name }
+  kubernetes.env: list # { name, value } for every service
+  kubernetes.serviceAnnotations: map
   kubernetes.resources: list # more files or folders, seen from deploy/k8s/base
 files:
   - { template: service.yaml, path: 'deploy/k8s/base/<< service.name >>.yaml', forEach: service }

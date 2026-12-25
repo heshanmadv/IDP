@@ -20,6 +20,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `deploy/argocd/projects/` | what each team may deploy, and where |
 | `deploy/argocd/apps/team-projects.yaml` | deploys every approved project |
 | `deploy/argocd/apps/sealed-secrets.yaml` | decrypts passwords inside the cluster |
+| `deploy/argocd/apps/consul.yaml` | installs Consul and copies the services to it |
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/vm/` | installs and runs the deployment script of a VM |
 | `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
@@ -330,6 +331,73 @@ on a VM. JFrog is offered only after the company's JFrog is written in `platform
 - Every project can write to the whole of `docker-local`, so one team could replace an image of another. A company should use
   one JFrog repository per team.
 
+## Service discovery with Consul (A2)
+With `discovery: consul`, a service calls another one by its name, and Consul knows which copies are ready.
+It is for microservices on Kubernetes. The default is `none`: then use the address of the Kubernetes Service.
+
+```java
+@RestController
+public class CallPayments {
+  private final RestClient services; // created by the IDP, in ServiceClient.java
+
+  public CallPayments(RestClient services) {
+    this.services = services;
+  }
+
+  @GetMapping("/call-payments")
+  public String call() {
+    return services.get().uri("http://online-orders-payments/").retrieve().body(String.class);
+  }
+}
+```
+
+- The name is always `<project>-<service>`, without a port.
+- The platform copies the services from Kubernetes to Consul. Applications may only read, so a team cannot publish itself
+  under the name of another. `idp.sh check` refuses it too.
+- Tests and a laptop need no Consul: it is switched on only in the cluster.
+- A copy that stops keeps answering for 15 more seconds, until every caller knows. So an update interrupts nobody.
+
+**Set up once**
+
+1. **Laptop:** push the `IDP` repository and wait about 5 minutes: Argo CD installs `idp-consul`.
+2. **Server:** `consul-server-0` and `consul-sync-catalog-...` must be `1/1 Running`. They need about 200 MB of memory.
+   ```bash
+   kubectl get pods -n consul
+   ```
+
+**Let `orders` call `payments` in `online-orders`**
+
+1. **Laptop:** switch it on and create the files.
+   ```bash
+   cd ~/projects/online-orders && git pull && sed -i 's/database: postgres }/database: postgres, discovery: consul }/' idp.yaml
+   ```
+   ```bash
+   cd ~/projects && ./IDP/scripts/idp.sh render online-orders && ./IDP/scripts/idp.sh check online-orders
+   ```
+2. **Laptop:** save the example above as `CallPayments.java` in
+   `services/orders/src/main/java/com/example/onlineorders/orders/`. Start the file with these lines:
+   ```java
+   package com.example.onlineorders.orders;
+
+   import org.springframework.web.bind.annotation.GetMapping;
+   import org.springframework.web.bind.annotation.RestController;
+   import org.springframework.web.client.RestClient;
+   ```
+3. Commit, push, wait for `idp-build` and approve as before.
+4. **Server:** the answer must come from `online-orders-payments`.
+   ```bash
+   kubectl exec -n team-orders deploy/online-orders-orders -- wget -qO- http://127.0.0.1:8080/call-payments
+   ```
+5. **Laptop:** open the tunnel. http://localhost:18500 shows both services with a green check.
+
+**Limits**
+
+- One Consul server, because the cluster has one node. While it is down, new calls between services can fail; the services
+  themselves keep running. A company should run three.
+- Connections to Consul are not encrypted inside the cluster.
+- Everything in the cluster can read the names and addresses of the services.
+- Consul has the Business Source License: free to use inside a company, but not to sell as a service.
+
 ## Change an existing project
 This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 
@@ -372,6 +440,7 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | `approve`: *images are older than the code* | `idp-build` is still running or failed: open **Actions** of the project |
+| `/call-payments` answers *500* or *503* | the log of `orders`; is the called service in http://localhost:18500, and is it green? |
 | VM: nothing happens, or the old version still runs | `tail -30 ~/idp-vm/deploy.log`; to try the same commit again: `rm ~/idp-vm/projects/<name>/failed` |
 | VM: *port is already allocated* | another program uses the port: change `port` in `score/app.yaml` |
 | `approve`: *has not passed* | wait until the whole `idp-build` run is green, then try again |

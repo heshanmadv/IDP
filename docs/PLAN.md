@@ -236,7 +236,7 @@ a golden path, the developer changes the options, and the platform creates the p
 |---|---|---|
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
-| A2 (`idp recommend`, monitoring, database and VM ready; JFrog built, not tested with a real account; Consul open) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
+| A2 (`idp recommend`, monitoring, database and VM ready; Consul built, not deployed yet; JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 | Portal form, automatic approval gate and deployment, Kubernetes tab | Filling in the form ends with a running service |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
@@ -320,5 +320,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A2: add Consul, the last option. JFrog is built and waits for an account, see the
-[golden path guide](setup/phase-14-golden-paths.md#jfrog-instead-of-ghcr-a2).
+Phase 14, milestone A2: deploy Consul and use it in `online-orders`, see the
+[golden path guide](setup/phase-14-golden-paths.md#service-discovery-with-consul-a2). Then A3: create projects from the portal.

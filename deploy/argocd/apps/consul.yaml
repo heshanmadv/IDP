@@ -1,0 +1,54 @@
+# Consul: projects with "discovery: consul" find their services here by name.
+# It copies the services from Kubernetes. Applications may only read, so no team can pose as another service.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idp-consul
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://helm.releases.hashicorp.com
+    chart: consul
+    targetRevision: 2.1.1
+    helm:
+      releaseName: consul
+      valuesObject:
+        global:
+          name: consul
+          argocd: { enabled: true }
+          # Everything needs a token, except reading names (dns below).
+          acls: { manageSystemACLs: true }
+        server:
+          # One copy, because this cluster has one node. A company should run 3.
+          replicas: 1
+          storage: 1Gi
+          disruptionBudget: { enabled: false }
+          resources:
+            requests: { cpu: 50m, memory: 100Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+        # Allows reading service names without a token.
+        dns: { enabled: true }
+        ui: { enabled: true }
+        # No service mesh.
+        connectInject: { enabled: false }
+        syncCatalog:
+          enabled: true
+          # Only services that ask for it.
+          default: false
+          toK8S: false
+          addK8SNamespaceSuffix: false
+          consulWriteInterval: 5s
+          resources:
+            requests: { cpu: 20m, memory: 50Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: consul
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -16,6 +16,8 @@ required: [image-scan, health-checks]
 settings:
   javaVersion: { default: 21, allowed: [21, 25] }
   springBootVersion: { default: 4.2.1, allowed: [4.2.1] }
+  # Must fit the Spring Boot version.
+  springCloudVersion: { default: 2026.0.1, allowed: [2026.0.1] }
   javaBasePackage: { default: com.example }
   postgresVersion: { default: 17, allowed: [17] }
 

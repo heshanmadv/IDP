@@ -1,0 +1,31 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: consul
+  version: 1.0.0
+  description: Services find each other by name through Consul.
+appliesWhen: { discovery: [consul], target: [kubernetes] }
+requires: [target-kubernetes, spring-boot]
+values:
+  # Longer than Consul (5 s) and the callers (5 s) need to notice that a copy stops.
+  kubernetes.drainSeconds: '15'
+contributes:
+  maven.boms:
+    - { groupId: org.springframework.cloud, artifactId: spring-cloud-dependencies, version: << settings.springCloudVersion >> }
+  maven.dependencies:
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-restclient }
+    - { groupId: org.springframework.cloud, artifactId: spring-cloud-starter-consul-discovery }
+  spring.properties:
+    # Switched on in the cluster by an environment variable, so tests need no Consul.
+    spring.cloud.consul.enabled: 'false'
+    # The platform copies the services from Kubernetes. An application only reads.
+    spring.cloud.consul.discovery.register: 'false'
+    spring.cloud.consul.discovery.query-passing: 'true'
+    spring.cloud.loadbalancer.cache.ttl: 5s
+  kubernetes.env:
+    - { name: SPRING_CLOUD_CONSUL_ENABLED, value: 'true' }
+    - { name: SPRING_CLOUD_CONSUL_HOST, value: consul-server.consul.svc }
+  kubernetes.serviceAnnotations:
+    consul.hashicorp.com/service-sync: 'true'
+files:
+  - { template: ServiceClient.java, path: 'services/<< service.name >>/src/main/java/<< service.javaPackage | replace(".", "/") >>/ServiceClient.java', forEach: service }

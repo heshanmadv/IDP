@@ -11,6 +11,7 @@ on:
       - 'portal/packages/golden-path-engine/**'
       - 'scripts/vm/**'
       - 'deploy/argocd/apps/sealed-secrets.yaml'
+      - 'deploy/argocd/apps/consul.yaml'
       - '.github/workflows/platform-check.yaml'
   pull_request:
     paths: *paths
@@ -95,7 +96,7 @@ jobs:
 
   cluster:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       PROJECT: /tmp/online-orders
     steps:
@@ -111,16 +112,21 @@ jobs:
         run: |
           corepack enable
           yarn install --immutable
-      - name: Create a cluster with Sealed Secrets, as Argo CD installs it
+      - name: Create a cluster with Sealed Secrets and Consul, as Argo CD installs them
         run: |
           kind create cluster --wait 2m
           app=deploy/argocd/apps/sealed-secrets.yaml
           yq '.spec.source.helm.valuesObject' "$app" > /tmp/values.yaml
           helm install sealed-secrets sealed-secrets -n kube-system -f /tmp/values.yaml --wait --timeout 3m \
             --repo "$(yq .spec.source.repoURL "$app")" --version "$(yq .spec.source.targetRevision "$app")"
+          app=deploy/argocd/apps/consul.yaml
+          yq '.spec.source.helm.valuesObject' "$app" > /tmp/consul.yaml
+          helm install consul consul -n consul --create-namespace -f /tmp/consul.yaml --wait --timeout 5m \
+            --repo "$(yq .spec.source.repoURL "$app")" --version "$(yq .spec.source.targetRevision "$app")"
       - name: Create the project with passwords for this cluster
         run: |
           cp -r platform/examples/online-orders/input "$PROJECT"
+          sed -i 's/database: postgres/database: postgres, discovery: consul/' "$PROJECT/idp.yaml"
           ./scripts/idp.sh render "$PROJECT"
           for i in $(seq 30); do
             kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active \
@@ -134,6 +140,28 @@ jobs:
           mkdir -p "$PROJECT/services/payments/src/main/resources/db/migration"
           echo 'CREATE TABLE payment (id bigserial PRIMARY KEY, amount numeric(12,2) NOT NULL);' \
             > "$PROJECT/services/payments/src/main/resources/db/migration/V1__create_payment.sql"
+          # orders calls payments by its name in Consul.
+          cat > "$PROJECT/services/orders/src/main/java/com/example/onlineorders/orders/CallPayments.java" << 'EOF'
+          package com.example.onlineorders.orders;
+
+          import org.springframework.web.bind.annotation.GetMapping;
+          import org.springframework.web.bind.annotation.RestController;
+          import org.springframework.web.client.RestClient;
+
+          @RestController
+          public class CallPayments {
+            private final RestClient services;
+
+            public CallPayments(RestClient services) {
+              this.services = services;
+            }
+
+            @GetMapping("/call-payments")
+            public String call() {
+              return services.get().uri("http://online-orders-payments/").retrieve().body(String.class);
+            }
+          }
+          EOF
       - name: Build the images
         working-directory: /tmp/online-orders
         run: |
@@ -166,9 +194,41 @@ jobs:
           k delete pod online-orders-payments-db-0
           k rollout status statefulset/online-orders-payments-db --timeout 3m
           [ "$(sql "select count(*) from flyway_schema_history")" = 1 ]
+      - name: Check that services find each other through Consul
+        run: |
+          k() { kubectl -n team-orders "$@"; }
+          call='wget -q -T 5 -O- http://127.0.0.1:8080/call-payments'
+          for i in $(seq 30); do
+            k exec deploy/online-orders-orders -- $call | grep online-orders-payments && break
+            if [ "$i" = 30 ]; then exit 1; fi
+            sleep 2
+          done
+
+          echo "== only our two services are published, and nobody may add one without a token"
+          kubectl -n consul port-forward svc/consul-server 8500 > /dev/null &
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8500/v1/catalog/services | tee /tmp/services
+          [ "$(jq -c 'keys - ["consul"]' /tmp/services)" = '["online-orders-orders","online-orders-payments"]' ]
+          answer="$(curl -sS -o /dev/null -w '%{http_code}' -X PUT http://127.0.0.1:8500/v1/catalog/register \
+            -d '{"Node":"x","Address":"10.0.0.1","Service":{"Service":"online-orders-payments","Port":80}}')"
+          [ "$answer" = 403 ]
+
+          echo "== an update of payments interrupts nobody"
+          k exec deploy/online-orders-orders -- sh -c \
+            "while [ ! -e /tmp/stop ]; do $call > /dev/null 2>&1 && echo ok || echo failed; sleep 1; done" > /tmp/calls &
+          calls=$!
+          k rollout restart deployment/online-orders-payments
+          k rollout status deployment/online-orders-payments --timeout 4m
+          sleep 30 # the old copy is gone by then
+          k exec deploy/online-orders-orders -- touch /tmp/stop
+          wait "$calls"
+          sort /tmp/calls | uniq -c
+          grep -q ok /tmp/calls
+          if grep -q failed /tmp/calls; then exit 1; fi
       - name: Show what went wrong
         if: failure()
         run: |
+          kubectl -n consul get pods,jobs
+          kubectl -n consul logs deployment/consul-sync-catalog --tail 30 || true
           kubectl -n team-orders get pods,sealedsecrets
           kubectl -n team-orders get events --sort-by=.lastTimestamp | tail -30
           for pod in $(kubectl -n team-orders get pods -o name); do

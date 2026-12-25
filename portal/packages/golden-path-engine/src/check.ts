@@ -115,6 +115,9 @@ function checkKubernetes(
       if (!object) continue;
       if (object.kind === 'Deployment') deployed.add(object.metadata?.name);
       problems.push(
+        ...checkConsul(object, resolved).map(problem => `${path}: ${problem}`),
+      );
+      problems.push(
         ...checkWorkload(
           object,
           ownImages,
@@ -129,6 +132,18 @@ function checkKubernetes(
     }
   }
   return problems;
+}
+
+/** Otherwise a team could publish itself in Consul as the service of another. */
+function checkConsul(object: any, resolved: ResolvedProject): string[] {
+  const { name, annotations } = object.metadata ?? {};
+  const allowed =
+    resolved.options.discovery === 'consul' &&
+    resolved.services.some(s => s.fullName === name);
+  return Object.keys(annotations ?? {})
+    .filter(key => key.startsWith('consul.hashicorp.com/'))
+    .filter(key => !allowed || key !== 'consul.hashicorp.com/service-sync')
+    .map(key => `${object.kind} ${name} must not set "${key}"`);
 }
 
 function checkWorkload(

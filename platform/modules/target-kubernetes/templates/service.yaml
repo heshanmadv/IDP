@@ -26,12 +26,15 @@ spec:
       securityContext:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
+<% if values['kubernetes.drainSeconds'] is defined %>
+      terminationGracePeriodSeconds: 60
+<% endif %>
       containers:
         - name: app
           image: << service.image >>
           ports:
             - { name: http, containerPort: << service.targetPort >> }
-<% if service.variables | length or service.database %>
+<% if service.variables | length or service.database or slots['kubernetes.env'] | length %>
           env:
 <% endif %>
 <% if service.database %>
@@ -41,6 +44,9 @@ spec:
               value: app
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: { secretKeyRef: { name: << service.fullName >>-db, key: app-password } }
+<% endif %>
+<% if slots['kubernetes.env'] | length %>
+<< slots['kubernetes.env'] | yaml(12) >>
 <% endif %>
 <% if service.variables | length %>
 << service.variables | yaml(12) >>
@@ -54,6 +60,10 @@ spec:
             httpGet: { path: /actuator/health/liveness, port: http }
           readinessProbe:
             httpGet: { path: /actuator/health/readiness, port: http }
+<% if values['kubernetes.drainSeconds'] is defined %>
+          # Keeps answering until every caller knows that this copy stops.
+          lifecycle: { preStop: { exec: { command: [sleep, '<< values['kubernetes.drainSeconds'] >>'] } } }
+<% endif %>
           resources:
 << service.resources | yaml(12) >>
           securityContext:
@@ -69,6 +79,10 @@ apiVersion: v1
 kind: Service
 metadata:
   name: << service.fullName >>
+<% if slots['kubernetes.serviceAnnotations'] | length %>
+  annotations:
+<< slots['kubernetes.serviceAnnotations'] | yaml(4) >>
+<% endif %>
   labels:
     app.kubernetes.io/name: << service.fullName >>
     app.kubernetes.io/part-of: << project.name >>
