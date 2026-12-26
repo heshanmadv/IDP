@@ -2,15 +2,35 @@ import fs from 'fs/promises';
 import {
   coreServices,
   createBackendModule,
+  UserInfoService,
   resolveSafeChildPath,
 } from '@backstage/backend-plugin-api';
 import {
   createTemplateAction,
   scaffolderActionsExtensionPoint,
 } from '@backstage/plugin-scaffolder-node';
-import { createProject, readLock } from '@internal/golden-path-engine';
+import {
+  createProject,
+  newEntry,
+  readLock,
+} from '@internal/golden-path-engine';
 import path from 'path';
-import { answersSchema, NewProjectOptions, prepareProject } from './newProject';
+import { z } from 'zod/v3';
+import {
+  answersSchema,
+  checkTeam,
+  NewProjectOptions,
+  prepareProject,
+} from './newProject';
+import { ProjectRegistry } from './projectRegistry';
+
+const entrySchema = z.object({
+  name: z.string(),
+  repository: z.string(),
+  team: z.string(),
+  target: z.string(),
+  environment: z.string(),
+});
 
 /** Creates the files of a new project from the golden path that fits. */
 export function createProjectAction(options: NewProjectOptions) {
@@ -20,7 +40,10 @@ export function createProjectAction(options: NewProjectOptions) {
     supportsDryRun: true,
     schema: {
       input: () => answersSchema,
-      output: { goldenPath: z => z.string() },
+      output: {
+        goldenPath: () => z.string(),
+        entry: () => entrySchema.describe('Input of idp:register-project'),
+      },
     },
     async handler(ctx) {
       const { input, logger, workspacePath } = ctx;
@@ -39,6 +62,35 @@ export function createProjectAction(options: NewProjectOptions) {
       const { goldenPath } = readLock(files)!;
       logger.info(`Golden path ${goldenPath}: created ${files.size} files`);
       ctx.output('goldenPath', goldenPath);
+      ctx.output('entry', newEntry(files, platform));
+    },
+  });
+}
+
+/**
+ * Adds a new project to the list of projects, so that its versions are approved
+ * and deployed. Comes after the creation of the repository: that step fails
+ * when the name is taken, so nobody can register the project of another team.
+ */
+export function registerProjectAction(options: {
+  registry: () => Pick<ProjectRegistry, 'write'>;
+  userInfo: UserInfoService;
+}) {
+  return createTemplateAction({
+    id: 'idp:register-project',
+    description: 'Adds a new project to the list of projects',
+    supportsDryRun: true,
+    schema: { input: { entry: () => entrySchema } },
+    async handler(ctx) {
+      const { entry } = ctx.input;
+      await checkTeam(
+        `group:default/${entry.team}`,
+        await ctx.getInitiatorCredentials(),
+        options.userInfo,
+      );
+      if (ctx.isDryRun) return;
+      await options.registry().write(entry);
+      ctx.logger.info(`Registered ${entry.name} for ${entry.team}`);
     },
   });
 }
@@ -58,6 +110,10 @@ export default createBackendModule({
         const platformUrl = config.getString('idp.platform');
         actions.addActions(
           createProjectAction({ platformUrl, reader, userInfo }),
+          registerProjectAction({
+            registry: () => ProjectRegistry.fromConfig(config),
+            userInfo,
+          }),
         );
       },
     });

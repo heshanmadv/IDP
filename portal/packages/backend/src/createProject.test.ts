@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { readFolder } from '@internal/golden-path-engine';
-import { createProjectAction } from './createProject';
+import { createProjectAction, registerProjectAction } from './createProject';
 
 const platform = readFolder(path.resolve(__dirname, '../../../../platform'));
 const COMMIT = 'c'.repeat(40);
@@ -66,6 +66,13 @@ describe('idp:create-project', () => {
       'goldenPath',
       expect.stringMatching(/^java-microservices-kubernetes@/),
     );
+    expect(output).toHaveBeenCalledWith('entry', {
+      name: 'web-shop',
+      repository: 'https://github.com/Adaptive-idp/web-shop',
+      team: 'team-orders',
+      target: 'kubernetes',
+      environment: 'dev',
+    });
   });
 
   it('gives a monolith one service with the chosen port', async () => {
@@ -108,5 +115,46 @@ describe('idp:create-project', () => {
   ])('refuses %s', async (_, groups, change, message) => {
     await expect(run(groups, change)).rejects.toThrow(message);
     expect(fs.readdirSync(workspacePath)).toEqual([]);
+  });
+});
+
+describe('idp:register-project', () => {
+  const register = async (groups: string[], isDryRun = false) => {
+    const write = jest.fn();
+    const action = registerProjectAction({
+      registry: () => ({ write }),
+      userInfo: {
+        getUserInfo: async () => ({
+          userEntityRef: 'user:default/someone',
+          ownershipEntityRefs: groups,
+        }),
+      },
+    });
+    const entry = { name: 'web-shop', team: 'team-orders' };
+    await action.handler({
+      input: { entry },
+      isDryRun,
+      logger: { info: jest.fn() },
+      getInitiatorCredentials: async () => ({}),
+    } as any);
+    return write;
+  };
+
+  it('adds the project of a team member', async () => {
+    expect(await register(['group:default/team-orders'])).toHaveBeenCalledWith({
+      name: 'web-shop',
+      team: 'team-orders',
+    });
+  });
+
+  it('writes nothing in a dry run', async () => {
+    const write = await register(['group:default/team-orders'], true);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('refuses another team', async () => {
+    await expect(register(['group:default/team-billing'])).rejects.toThrow(
+      'not a member',
+    );
   });
 });

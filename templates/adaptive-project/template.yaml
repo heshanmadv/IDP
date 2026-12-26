@@ -167,6 +167,13 @@ spec:
         # The build commits the new image version to main.
         protectDefaultBranch: false
 
+    # After the repository: that step fails when the name is already taken.
+    - id: registry
+      name: Register it for deployment
+      action: idp:register-project
+      input:
+        entry: ${{ steps['project'].output.entry }}
+
     - id: register
       name: Add it to the catalog
       action: catalog:register
@@ -188,4 +195,4 @@ spec:
         content: |
           Golden path: **${{ steps['project'].output.goldenPath }}**
 
-          GitHub now builds the images. When the build is green, the platform team approves the project and it is deployed.
+          GitHub now builds the images. When the build is green, the platform checks the project and deploys it. The page of the service shows the result.

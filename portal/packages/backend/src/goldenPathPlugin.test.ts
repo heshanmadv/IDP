@@ -3,7 +3,7 @@ import { AddressInfo } from 'net';
 import path from 'path';
 import { readFolder } from '@internal/golden-path-engine';
 import express, { ErrorRequestHandler } from 'express';
-import { createRouter } from './previewProject';
+import { createRouter } from './goldenPathPlugin';
 
 const platform = readFolder(path.resolve(__dirname, '../../../../platform'));
 const answers = {
@@ -41,6 +41,10 @@ beforeAll(async () => {
           }),
         },
         httpAuth: { credentials: async () => ({}) } as any,
+        cache: {
+          get: async (key: string) =>
+            key === 'approval:web-shop' ? { problems: ['wait'] } : undefined,
+        } as any,
       }),
     )
     .use(showError);
@@ -87,5 +91,19 @@ describe('POST /preview', () => {
       name,
       message: expect.stringContaining(message),
     });
+  });
+});
+
+describe('GET /approvals', () => {
+  const get = async (project: string) => {
+    const { port } = server.address() as AddressInfo;
+    return (
+      await fetch(`http://127.0.0.1:${port}/approvals/${project}`)
+    ).json();
+  };
+
+  it('shows the last result', async () => {
+    expect(await get('web-shop')).toEqual({ problems: ['wait'] });
+    expect(await get('unknown')).toMatchObject({ name: 'NotFoundError' });
   });
 });

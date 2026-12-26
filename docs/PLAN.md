@@ -237,7 +237,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 (steps 1 and 2 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
+| A3 (steps 1 to 3 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
@@ -325,12 +325,12 @@ Recommendation: choose the cloud the company or university already uses.
 | 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | By command; from the portal planned (A3) |
 | 12 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
 | 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
-| 14 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built (automatic in A3) |
+| 14 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built |
 | 15 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
 
 ---
 
 ## 8. Next step
 
-Phase 14, milestone A3, step 3: the approval gate runs by itself, see the
+Phase 14, milestone A3, step 4: the Kubernetes tab on the service page, see the
 [design](design/adaptive-idp.md#11-a3-use-it-from-the-portal).

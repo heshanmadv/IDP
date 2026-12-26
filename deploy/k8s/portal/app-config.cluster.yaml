@@ -11,6 +11,11 @@ backend:
   cors:
     origin: http://localhost:7007
 
+# Approves the newest version of each project when it follows the company rules.
+# Set this to false to stop all new deployments of projects.
+idp:
+  automaticApproval: true
+
 auth:
   # Not "development": this turns Guest off (server side and on the sign-in page).
   environment: production

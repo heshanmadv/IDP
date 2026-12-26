@@ -27,3 +27,11 @@ export interface Preview {
   offers: Offer[];
   notSuitable: { title: string; reasons: string[] }[];
 }
+
+/** The answer of GET /api/golden-path/approvals/<project>. */
+export interface Approval {
+  commit?: string;
+  approvedCommit?: string;
+  problems: string[];
+  checkedAt: string;
+}

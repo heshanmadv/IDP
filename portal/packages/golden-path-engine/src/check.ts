@@ -43,6 +43,13 @@ export function checkProject(files: FileMap, platform: Platform): string[] {
     }
   }
   if (resolved.requirements.target === 'kubernetes') {
+    // Argo CD reads more settings from this folder, such as other images.
+    const known = new Set(generated.map(f => f.path));
+    for (const path of files.keys()) {
+      if (path.startsWith(`${K8S}/env/`) && !known.has(path)) {
+        problems.push(`${path}: only the IDP may add files here`);
+      }
+    }
     problems.push(...checkKubernetes(files, resolved, platform));
     problems.push(...checkPasswords(resolved, files));
   } else if (readVmVersion(files) === undefined) {

@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
 import { IdpError } from './errors';
-import { ProjectSource } from './approve';
+import { ProjectSource, selectFiles } from './approve';
 import { FileMap } from './types';
 
 export function git(folder: string, ...args: string[]): string {
@@ -21,12 +21,14 @@ export function localSource(folder: string, token?: string): ProjectSource {
   return {
     async filesAt(commit) {
       const files: FileMap = new Map();
-      const names = git(folder, 'ls-tree', '-r', '-z', '--name-only', commit);
-      for (const path of names.split('\0').filter(Boolean)) {
-        // Only text that the checks read. Source code is not needed.
-        if (/\.(ya?ml|lock|properties|xml|env)$/.test(path)) {
-          files.set(path, `${git(folder, 'show', `${commit}:${path}`)}\n`);
-        }
+      const list = git(folder, 'ls-tree', '-r', '-z', commit).split('\0');
+      const entries = list.filter(Boolean).map(line => {
+        // <mode> <type> <id> TAB <path>
+        const [facts, path] = line.split('\t');
+        return { path, mode: facts.split(' ')[0] };
+      });
+      for (const { path } of selectFiles(entries)) {
+        files.set(path, `${git(folder, 'show', `${commit}:${path}`)}\n`);
       }
       return files;
     },

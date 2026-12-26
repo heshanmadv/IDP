@@ -172,7 +172,8 @@ IDP/
     examples/                        orders, payments, billing + expected files
   portal/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
-    packages/backend/src/previewProject.ts   NEW: preview API
+    packages/backend/src/goldenPathPlugin.ts NEW: preview API, approval results
+    packages/backend/src/approvalGate.ts     NEW: approves new versions
     packages/backend/src/createProject.ts    NEW: action for the form
     packages/app/src/modules/goldenPath/     NEW: preview page in the form
   deploy/argocd/
@@ -371,7 +372,7 @@ file format.
 - Removing the image scan makes `idp check` fail, and the change is not deployed.
 - Two projects of one team can use the same service name.
 
-In A1 and A2, a platform engineer runs `idp approve`, which runs the check and records the commit. The portal does it automatically from A3.
+In A1 and A2, a platform engineer runs `idp approve`, which runs the check and records the commit. Since A3, the portal does it automatically.
 
 ## 10. A2: options, second golden path and matching
 
@@ -449,8 +450,8 @@ Run them one or two at a time on the server, because the cluster is limited to a
 |---|---|---|
 | 1 ✅ | The form creates the project | A project is created from the portal |
 | 2 ✅ | **See before you create:** golden path, reasons, contents and files | The developer sees all of it, and nothing exists on GitHub yet |
-| 3 (next) | The approval gate runs by itself | A green build is deployed without a command |
-| 4 | Kubernetes tab on the service page | The page shows the pods and the golden path |
+| 3 ✅ | The approval gate runs by itself | A green build is deployed without a command |
+| 4 (next) | Kubernetes tab on the service page | The page shows the pods and the golden path |
 | 5 | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
 | 6 | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
 
@@ -512,10 +513,12 @@ Page 4  Review        Open pull request
 | Part | Work | Step |
 |---|---|---|
 | `createProject.ts` in the backend, `templates/adaptive-project` | `idp:create-project` checks the team and creates the files; the form | 1 ✅ |
-| `golden-path-engine/src/preview.ts`, `previewProject.ts` in the backend | `POST /api/golden-path/preview`: golden path, reasons, contents, files | 2 ✅ |
+| `golden-path-engine/src/preview.ts`, `goldenPathPlugin.ts` in the backend | `POST /api/golden-path/preview`: golden path, reasons, contents, files | 2 ✅ |
 | `newProject.ts` in the backend | Team check and input of the engine, for the preview and the creation | 2 ✅ |
 | `packages/app/src/modules/goldenPath` | Form page that shows the preview | 2 ✅ |
-| The backend | Scheduled approval gate; its result for each project | 3 |
+| `approvalGate.ts`, `projectRegistry.ts` in the backend | Scheduled approval gate; reads and writes `idp-projects` | 3 ✅ |
+| Action `idp:register-project` | Adds a new project to `idp-projects`, without an approved commit | 3 ✅ |
+| `ApprovalCard.tsx` in `packages/app/src/modules/goldenPath` | Result and reasons on the service page | 3 ✅ |
 | `portal/app-config*.yaml`, `deploy/k8s/portal/` | Kubernetes connection with a read-only service account | 4 |
 | `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 |
 | Action `idp:change-project`, `templates/change-project` | Opens the pull request | 5 |
@@ -622,7 +625,7 @@ Record these from A1:
 | Not enough server memory | Check before each step; run fewer examples; skip Tempo |
 | Consul library may not support the chosen Spring Boot version | Check compatibility before writing the module |
 | Too many options | Add an option only with a module and a test |
-| The gate stops working | Running applications are not affected; an alert tells the platform team |
+| The gate stops working | Running applications are not affected; the service page has no result, and an alert fires when the portal is down (an own alert for the gate comes with A6) |
 | The token has wide access | Limited tokens now; a GitHub App before company use |
 | Building the portal form too early | A3 starts only after A2 works from the command line |
 

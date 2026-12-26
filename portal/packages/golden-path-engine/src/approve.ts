@@ -19,7 +19,8 @@ export interface RegistryEntry {
   team: string;
   target: string;
   environment: string;
-  approvedCommit: string;
+  /** Missing until the first approval: then nothing is deployed. */
+  approvedCommit?: string;
 }
 
 /** What the approval needs from Git and GitHub. */
@@ -32,6 +33,25 @@ export interface ProjectSource {
   changedFiles(from: string, to: string): Promise<string[]>;
   /** True when the workflow passed for this commit after a push. */
   buildPassed(repository: string, commit: string): Promise<boolean>;
+}
+
+/** Registers a new project. Its team can be changed only by the platform team. */
+export function newEntry(files: FileMap, platform: Platform): RegistryEntry {
+  const resolved = resolveProject(files, platform);
+  return entryOf(resolved, resolved.environments[0].name);
+}
+
+function entryOf(
+  { project, requirements, github }: ResolvedProject,
+  environment: string,
+): RegistryEntry {
+  return {
+    name: project.name,
+    repository: `https://github.com/${github.organization}/${project.name}`,
+    team: project.owner,
+    target: requirements.target,
+    environment,
+  };
 }
 
 /**
@@ -54,18 +74,17 @@ export async function approve(options: {
     options.environment ??
     current?.environment ??
     resolved.environments[0].name;
-  const entry: RegistryEntry = {
-    name: resolved.project.name,
-    repository: `https://github.com/${resolved.github.organization}/${resolved.project.name}`,
-    team: resolved.project.owner,
-    target: resolved.requirements.target,
-    environment,
-    approvedCommit: commit,
-  };
+  const entry = { ...entryOf(resolved, environment), approvedCommit: commit };
 
   const problems: string[] = [];
   if (!resolved.environments.some(e => e.name === environment)) {
     problems.push(`idp.yaml has no environment "${environment}"`);
+  }
+  // Otherwise one project could approve itself in the place of another.
+  if (current && current.name !== entry.name) {
+    problems.push(
+      `the project is registered as ${current.name}, but idp.yaml says ${entry.name}`,
+    );
   }
   // Moving a project to another team is a decision for the platform team.
   if (current && current.team !== entry.team) {
@@ -103,7 +122,7 @@ async function checkBuilds(
       );
       if (newer.length) {
         problems.push(
-          `the images are older than the code (${newer[0]} changed after ${short}): wait until idp-build is green, then approve again`,
+          `the images are older than the code (${newer[0]} changed after ${short}): wait until idp-build is green`,
         );
       }
       const workflow = (await source.filesAt(version)).get(WORKFLOW);
@@ -121,12 +140,31 @@ async function checkBuilds(
   return problems;
 }
 
+/**
+ * The files of a commit that the checks read. A link in "deploy" is refused:
+ * the check would see its address, but the deployment would follow it.
+ */
+export function selectFiles<T extends { path: string; mode: string }>(
+  entries: T[],
+): T[] {
+  throwIfAny(
+    entries
+      .filter(e => e.path.startsWith('deploy/') && !e.mode.startsWith('100'))
+      .map(e => `${e.path}: must be a normal file, not a link`),
+  );
+  return entries.filter(
+    e =>
+      e.mode.startsWith('100') &&
+      /\.(ya?ml|lock|properties|xml|env)$/.test(e.path),
+  );
+}
+
 export function readEntry(text: string | undefined): RegistryEntry | undefined {
   return parseYaml(text);
 }
 
 export function writeEntry(entry: RegistryEntry) {
-  return `# Written by "idp approve". Only the approved commit is deployed.\n${stringify(
+  return `# Written by the approval gate. Only the approved commit is deployed.\n${stringify(
     entry,
   )}`;
 }

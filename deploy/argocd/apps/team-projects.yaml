@@ -1,5 +1,5 @@
 # Deploys the projects of all teams. The list of projects is in the private
-# repository Adaptive-idp/idp-projects; "idp approve" writes it.
+# repository Adaptive-idp/idp-projects; the approval gate of the portal writes it.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -36,6 +36,9 @@ spec:
       selector:
         matchLabels:
           target: kubernetes
+        # A new project has no approved commit yet.
+        matchExpressions:
+          - { key: approvedCommit, operator: Exists }
   template:
     metadata:
       name: 'project-{{ .name }}'

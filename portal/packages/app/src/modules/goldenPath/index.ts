@@ -1,1 +1,1 @@
-export { goldenPathModule } from './goldenPathModule';
+export { goldenPathModules } from './goldenPathModule';

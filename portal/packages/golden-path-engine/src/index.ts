@@ -31,7 +31,9 @@ export { readVersions, NOT_BUILT } from './versions';
 export { readFolder } from './files';
 export {
   approve,
+  newEntry,
   readEntry,
+  selectFiles,
   writeEntry,
   type ProjectSource,
   type RegistryEntry,

@@ -23,6 +23,10 @@ import {
   render,
   resolveProject,
   writeLock,
+  newEntry,
+  readEntry,
+  writeEntry,
+  selectFiles,
 } from '.';
 
 const root = path.resolve(__dirname, '../../../../platform');
@@ -488,6 +492,43 @@ describe('approve', () => {
     expect(
       await reasons({}, { current: { ...current, team: 'team-payments' } }),
     ).toContain('registered for team-payments');
+  });
+
+  it('refuses links, which the check cannot follow', () => {
+    const file = { path: 'deploy/k8s/extra/a.yaml', mode: '100644' };
+    const code = { path: 'services/orders/App.java', mode: '100644' };
+    expect(selectFiles([file, code])).toEqual([file]);
+    expect(() => selectFiles([{ ...file, mode: '120000' }])).toThrow(
+      'not a link',
+    );
+  });
+
+  it('refuses settings for Argo CD', () => {
+    const file = 'deploy/k8s/env/dev/.argocd-source.yaml';
+    expect(checkProject(new Map(built).set(file, 'a: 1'), platform)).toEqual([
+      `${file}: only the IDP may add files here`,
+    ]);
+  });
+
+  it('refuses a project that calls itself like another one', async () => {
+    const current = await approve({ commit: HEAD, platform, source: source() });
+    expect(
+      await reasons({}, { current: { ...current, name: 'billing' } }),
+    ).toContain('registered as billing');
+  });
+
+  it('registers a new project without approving anything', async () => {
+    const entry = newEntry(project, platform);
+    expect(entry.approvedCommit).toBeUndefined();
+    expect(writeEntry(entry)).not.toContain('approvedCommit');
+    expect(
+      await approve({
+        commit: HEAD,
+        platform,
+        source: source(),
+        current: readEntry(writeEntry(entry)),
+      }),
+    ).toEqual({ ...entry, approvedCommit: HEAD });
   });
 
   it('refuses an environment that the project does not have', async () => {

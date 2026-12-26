@@ -45,6 +45,7 @@ app:
     # Each relation table is shown only when it has something to list.
     - entity-card:catalog/about
     - entity-card:catalog/links
+    - entity-card:catalog/approval
     - entity-card:org/group-profile
     - entity-card:org/user-profile
     - entity-card:github-actions/recent-workflow-runs
@@ -169,6 +170,8 @@ backend:
 # so a change to them needs no new portal image.
 idp:
   platform: https://github.com/heshanmadv/IDP/tree/main/platform
+  # The list of projects. Its organization also owns the projects.
+  registry: https://github.com/Adaptive-idp/idp-projects
 
 integrations:
   github:

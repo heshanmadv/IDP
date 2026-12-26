@@ -6,7 +6,7 @@ Dockerfile, build with image scan, deployment files and catalog entries. Only a 
 rules is deployed: by Argo CD on Kubernetes, or by a small script on a VM.
 
 ```
-idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> idp approve -> Argo CD or VM deploys
+idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> approval gate -> Argo CD or VM deploys
 ```
 
 ## Files
@@ -23,6 +23,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `deploy/argocd/apps/consul.yaml` | installs Consul and copies the services to it |
 | `templates/adaptive-project/template.yaml` | the form *New project* in the portal |
 | `portal/packages/backend/src/createProject.ts` | checks the team and creates the files for the form |
+| `portal/packages/backend/src/approvalGate.ts` | the approval gate: checks every new version and approves it |
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/vm/` | installs and runs the deployment script of a VM |
 | `scripts/server/create-project-secrets.sh` | gives the cluster read access to private repositories and images |
@@ -36,7 +37,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `./scripts/idp.sh render <folder>` | creates or updates the files; keeps files that the team edited |
 | `./scripts/idp.sh secrets <folder>` | creates encrypted passwords for new databases |
 | `./scripts/idp.sh check <folder>` | tests the project against the company rules |
-| `./scripts/idp.sh approve <folder> --registry <folder>` | checks the pushed commit and its build, and records it for deployment |
+| `./scripts/idp.sh approve <folder> --registry <folder>` | the same check as the approval gate, by hand: for the first version of a project that was not made with the form, or when the portal is down |
 
 ## Set up once
 Replace `<user>@<server>` with your server login. Never paste a token into a chat or a file.
@@ -76,13 +77,10 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
 1. **Portal:** *Create* -> **New project** -> *Choose*. Fill in *Project*, *Needs* and *Options*.
 2. **Portal:** the page *Golden path* shows what the platform would create: why this golden path, what it includes, your
    changes, the memory and every file. Click a file to read it. Go back to change something. Nothing exists on GitHub yet.
-3. **Portal:** *Review*, then *Create*. All three steps must become green: files, repository, catalog. *Build* opens the GitHub build.
+3. **Portal:** *Review*, then *Create*. All four steps must become green: files, repository, registration, catalog. *Build* opens the GitHub build.
 4. **GitHub:** wait until all jobs of `idp-build` are green, including `record-version`.
-5. **Laptop:** the approval is still a command. Replace `web-shop` with the name of your project.
-   ```bash
-   cd ~/projects && git clone https://github.com/Adaptive-idp/web-shop.git
-   ```
-   Then follow step 5 of *Create a project with commands*, without its first `git clone`.
+5. **Portal:** open the page of the service. Within about 2 minutes, the card *Approval* says that the newest version is
+   approved. Argo CD or the VM then deploys it within a few minutes.
 
 - The portal chooses the golden path with the same engine as `idp.sh recommend`, and also creates the database passwords.
 - The preview and the creation use the same code, so both give the same files. Only the encrypted passwords are new each time.
@@ -92,6 +90,21 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
 - A test fails when the form offers something else than the golden paths. So after a change in
   `platform/golden-paths/`, or after switching on JFrog, also change the form.
 - The team needs a namespace with enough free quota: `kubectl describe quota -n <team>`.
+
+## The approval gate
+Every 2 minutes, the portal looks at the newest commit on `main` of each project in `idp-projects`. It runs the same
+checks as `idp.sh approve`: company rules, protected files, a finished build, and images that are not older than the code.
+
+- **Passed:** it writes the commit to `idp-projects`, and the new version is deployed. Nobody types a command.
+- **Not passed:** nothing changes and the old version keeps running. The card *Approval* on the service page shows the reason.
+  While a build is running, this is normal: the card waits for it.
+- **A new project from the form** is registered automatically. A project made in another way needs `idp.sh approve` once.
+- **The team in `idp-projects` counts.** A project cannot move itself to another team; the platform team changes the file.
+- **Stop all new deployments:** set `idp.automaticApproval` to `false` in `deploy/k8s/portal/app-config.cluster.yaml` and push.
+- **Go back to an older version:** revert the change in the project with `git revert` and push. Do not edit
+  `approvedCommit` by hand: the gate would approve the newest commit again.
+- The gate uses `GITHUB_TOKEN` of the portal. It needs the same scopes as for creating projects, and write access to `idp-projects`.
+- A portal on a laptop never approves anything.
 
 ## Create a project with commands
 1. **GitHub:** create the private repository `Adaptive-idp/online-orders`, completely empty.
@@ -111,7 +124,7 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
    ```
 4. **GitHub:** wait until all jobs of `idp-build` are green. The last one, `record-version`, commits the new
    image version. Approving earlier is refused.
-5. **Laptop:** approve it. Type the fine-grained token when asked; it is not shown or stored.
+5. **Laptop, only for the first version:** approve it, which also registers it. Type the fine-grained token when asked; it is not shown or stored.
    ```bash
    cd ~/projects && git clone https://github.com/Adaptive-idp/idp-projects.git
    ```
@@ -128,7 +141,7 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
 
 ## Check
 - Running `idp.sh render` again changes nothing.
-- Remove the scan step from `.github/workflows/idp-build.yaml` and push: `idp.sh approve` refuses the commit, and
+- Remove the scan step from `.github/workflows/idp-build.yaml` and push: the card *Approval* shows the reason, and
   the old version keeps running. `idp.sh render` restores the file.
 - A second project of the same team can also have a service `payments`: its name in the cluster is different.
 
@@ -222,7 +235,7 @@ options: { registry: ghcr, monitoring: full, database: postgres }
    ```bash
    cd online-orders && git add -A && git commit -m "Add database to payments" && git push
    ```
-2. **GitHub and laptop:** wait for `idp-build`, then approve as before.
+2. **GitHub and laptop:** wait for `idp-build`, then for the card *Approval*.
 3. **Server:** the database pod must be `1/1 Running`, and the answer must contain `"status":"UP"`.
    ```bash
    kubectl get pods -n team-orders
@@ -274,7 +287,7 @@ A script on the VM, `~/idp-vm/deploy.sh`, runs every 2 minutes and reads the sam
    git remote add origin https://github.com/Adaptive-idp/billing.git && git push -u origin main
    ```
 4. **GitHub:** wait until all jobs of `idp-build` are green.
-5. **Laptop:** approve it with the fine-grained token.
+5. **Laptop, only for the first version:** approve it with the fine-grained token.
    ```bash
    cd ~/projects && read -rsp "Token: " GITHUB_TOKEN && export GITHUB_TOKEN && ./IDP/scripts/idp.sh approve billing --registry idp-projects; unset GITHUB_TOKEN
    ```
@@ -346,7 +359,7 @@ on a VM. JFrog is offered only after the company's JFrog is written in `platform
    ```bash
    cd ~/projects && sed -i 's/registry: ghcr/registry: jfrog/' billing/idp.yaml && ./IDP/scripts/idp.sh render billing && ./IDP/scripts/idp.sh check billing
    ```
-2. Commit, push, wait for `idp-build` and approve as before. The old version keeps running until then.
+2. Commit, push, wait for `idp-build` and the card *Approval*. The old version keeps running until then.
 
 **Limits**
 
@@ -406,7 +419,7 @@ public class CallPayments {
    import org.springframework.web.bind.annotation.RestController;
    import org.springframework.web.client.RestClient;
    ```
-3. Commit, push, wait for `idp-build` and approve as before.
+3. Commit, push, wait for `idp-build` and the card *Approval*.
 4. **Server:** the answer must come from `online-orders-payments`.
    ```bash
    kubectl exec -n team-orders deploy/online-orders-orders -- wget -qO- http://127.0.0.1:8080/call-payments
@@ -438,7 +451,7 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
    cd online-orders && git add -A && git commit -m "Add full monitoring" && git push
    ```
 2. **GitHub:** wait until `idp-build` is green.
-3. **Laptop:** approve it again: step 5 of *Create a project with commands*, without `git clone`.
+3. **Portal:** wait until the card *Approval* on the service page says *approved*.
 4. **Laptop:** open the tunnel.
    ```bash
    cd ~/projects/IDP && IDP_SERVER=<user>@<server> bash scripts/tunnel.sh
@@ -464,6 +477,9 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | Form: *is not a member of* | the team of the user in `catalog/org/users.yaml` |
 | Form: *Create the GitHub repository* fails | the name already exists in the organization, or `GITHUB_TOKEN` of the portal has expired |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
+| Card *Approval*: *No result yet* | a new project needs up to 2 minutes; is there a file for it in `idp-projects`? Errors of the gate: `kubectl logs -n idp deploy/portal --tail=500 \| grep approval-gate` |
+| Card *Approval*: *GitHub answered 401* or *403* in the log | `GITHUB_TOKEN` of the portal has expired or may not write to `idp-projects` |
+| VM log: *approvedCommit is not valid* | normal for a new project until its first build is approved |
 | `approve`: *images are older than the code* | `idp-build` is still running or failed: open **Actions** of the project |
 | `/call-payments` answers *500* or *503* | the log of `orders`; is the called service in http://localhost:18500, and is it green? |
 | VM: nothing happens, or the old version still runs | `tail -30 ~/idp-vm/deploy.log`; to try the same commit again: `rm ~/idp-vm/projects/<name>/failed` |

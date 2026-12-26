@@ -33,6 +33,46 @@ export const answersSchema = z.object({
 });
 export type Answers = z.infer<typeof answersSchema>;
 
+/** Golden paths, modules and company standards from the branch in the address. */
+export async function readPlatform(
+  platformUrl: string,
+  reader: Pick<UrlReaderService, 'readTree'>,
+) {
+  const tree = await reader.readTree(platformUrl);
+  const files = await tree.files();
+  return loadPlatform(
+    new Map(
+      await Promise.all(
+        files.map(
+          async file =>
+            [file.path, (await file.content()).toString('utf8')] as const,
+        ),
+      ),
+    ),
+    tree.etag, // the commit
+  );
+}
+
+/** Only a member of the team, or of the platform team, may do this. */
+export async function checkTeam(
+  owner: string,
+  credentials: BackstageCredentials,
+  userInfo: UserInfoService,
+) {
+  const { userEntityRef, ownershipEntityRefs } = await userInfo.getUserInfo(
+    credentials,
+  );
+  if (!owner.startsWith(TEAM)) throw new InputError(`${owner} is not a team`);
+  if (
+    !ownershipEntityRefs.includes(owner) &&
+    !ownershipEntityRefs.includes(PLATFORM_ADMIN_GROUP)
+  ) {
+    throw new NotAllowedError(
+      `${userEntityRef} is not a member of ${owner}, and cannot create a project for it`,
+    );
+  }
+}
+
 export interface NewProjectOptions {
   /** Address of the platform folder in Git. */
   platformUrl: string;
@@ -50,32 +90,8 @@ export async function prepareProject(
   { platformUrl, reader, userInfo }: NewProjectOptions,
 ) {
   const { owner, language, architecture, registry, monitoring } = answers;
-  const { userEntityRef, ownershipEntityRefs } = await userInfo.getUserInfo(
-    credentials,
-  );
-  if (!owner.startsWith(TEAM)) throw new InputError(`${owner} is not a team`);
-  if (
-    !ownershipEntityRefs.includes(owner) &&
-    !ownershipEntityRefs.includes(PLATFORM_ADMIN_GROUP)
-  ) {
-    throw new NotAllowedError(
-      `${userEntityRef} is not a member of ${owner}, and cannot create a project for it`,
-    );
-  }
-
-  const tree = await reader.readTree(platformUrl);
-  const files = await tree.files();
-  const platform = loadPlatform(
-    new Map(
-      await Promise.all(
-        files.map(
-          async file =>
-            [file.path, (await file.content()).toString('utf8')] as const,
-        ),
-      ),
-    ),
-    tree.etag, // the commit
-  );
+  await checkTeam(owner, credentials, userInfo);
+  const platform = await readPlatform(platformUrl, reader);
 
   // The preview also gets answers from before a change of the architecture.
   const monolith = architecture === 'monolith';
