@@ -25,6 +25,7 @@ import {
 import { adoptProjectAction } from './adoptProject';
 import { changeProjectAction } from './changeProject';
 import { ProjectRegistry } from './projectRegistry';
+import { updateProjectsAction } from './updateProjects';
 
 const entrySchema = z.object({
   name: z.string(),
@@ -116,6 +117,7 @@ export default createBackendModule({
           registerProjectAction({ registry, userInfo }),
           changeProjectAction({ platformUrl, reader, registry, userInfo }),
           adoptProjectAction({ platformUrl, reader, registry, userInfo }),
+          updateProjectsAction({ platformUrl, reader, registry, userInfo }),
         );
       },
     });

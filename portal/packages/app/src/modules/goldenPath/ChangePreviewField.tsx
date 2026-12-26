@@ -37,48 +37,10 @@ const useStyles = makeStyles((theme: Theme) => ({
   file: { fontFamily: 'monospace', fontSize: 13, textAlign: 'left' },
 }));
 
-/**
- * The last page of "Change project" and "Add existing project": every file that
- * the pull request changes. Its value stands for this result, so the pull request
- * cannot have another one.
- */
-const PullRequestPreview = ({
-  path,
-  body,
-  onChange,
-}: {
-  path: string;
-  body: string;
-  onChange: (id: string | undefined) => void;
-}) => {
+/** Everything that one pull request changes. */
+export const ChangeDetails = ({ preview }: { preview: ChangePreview }) => {
   const classes = useStyles();
-  const ask = useBackend();
   const [open, setOpen] = useState<OpenFile>();
-  const {
-    value: preview,
-    loading,
-    error,
-    retry,
-  } = useAsyncRetry(() => ask<ChangePreview>(path, body), [ask, path, body]);
-
-  // Without a value, the form does not continue to the next page.
-  useEffect(() => {
-    onChange(loading ? undefined : preview?.id);
-    // onChange is a new function after each change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, preview]);
-
-  if (loading) return <Progress />;
-  if (error || !preview) {
-    return (
-      <Problem
-        title="This change is not possible yet"
-        message={error?.message}
-        onRetry={retry}
-      />
-    );
-  }
-
   const { summary, files, byHand, problems, memory, todo, notes } = preview;
   const fileLink = (file: OpenFile) => (
     <MuiLink
@@ -186,15 +148,61 @@ const PullRequestPreview = ({
         </section>
       )}
 
-      <Typography className={classes.section} color="textSecondary">
-        The portal opens a pull request. Nothing is deployed before your team
-        merges it.
-      </Typography>
       <FileDialog
         file={open}
         empty="Encrypted passwords. New ones are made for the pull request."
         onClose={() => setOpen(undefined)}
       />
+    </>
+  );
+};
+
+/**
+ * The last page of "Change project" and "Add existing project". Its value stands
+ * for this result, so the pull request cannot have another one.
+ */
+const PullRequestPreview = ({
+  path,
+  body,
+  onChange,
+}: {
+  path: string;
+  body: string;
+  onChange: (id: string | undefined) => void;
+}) => {
+  const classes = useStyles();
+  const ask = useBackend();
+  const {
+    value: preview,
+    loading,
+    error,
+    retry,
+  } = useAsyncRetry(() => ask<ChangePreview>(path, body), [ask, path, body]);
+
+  // Without a value, the form does not continue to the next page.
+  useEffect(() => {
+    onChange(loading ? undefined : preview?.id);
+    // onChange is a new function after each change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, preview]);
+
+  if (loading) return <Progress />;
+  if (error || !preview) {
+    return (
+      <Problem
+        title="This change is not possible yet"
+        message={error?.message}
+        onRetry={retry}
+      />
+    );
+  }
+  return (
+    <>
+      <ChangeDetails preview={preview} />
+      <Typography className={classes.section} color="textSecondary">
+        The portal opens a pull request. Nothing is deployed before your team
+        merges it.
+      </Typography>
     </>
   );
 };

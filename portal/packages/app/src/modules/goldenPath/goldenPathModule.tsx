@@ -44,6 +44,12 @@ const formFields = [
         import('./ChangePreviewField').then(m => m.adoptionPreviewFormField),
     },
   }),
+  FormFieldBlueprint.make({
+    name: 'project-updates',
+    params: {
+      field: () => import('./UpdatesField').then(m => m.updatesFormField),
+    },
+  }),
 ];
 
 // On the page of each service that was created from a golden path.

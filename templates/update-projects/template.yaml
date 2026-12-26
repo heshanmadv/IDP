@@ -1,0 +1,63 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+# https://backstage.io/docs/features/software-templates/writing-templates
+kind: Template
+metadata:
+  name: update-projects
+  title: Update projects
+  description: Only for the platform team. After a change of a rule or a golden path, each project gets a pull request.
+  # The permission rules allow this tag only for the platform team.
+  tags: [infra]
+spec:
+  owner: platform-team
+  type: service
+  presentation:
+    buttonLabels:
+      createButtonText: Open pull requests
+
+  parameters:
+    - title: Reason
+      required: [title]
+      properties:
+        title:
+          title: What is new
+          type: string
+          description: The title of the pull requests, for example "Java 25"
+          minLength: 3
+          maxLength: 100
+          ui:autofocus: true
+        reason:
+          title: Why, and what the teams should test
+          type: string
+          description: The first lines of the pull requests
+          maxLength: 5000
+          ui:widget: textarea
+          ui:options:
+            rows: 4
+    # Filled from all projects: portal/packages/app/src/modules/goldenPath/UpdatesField.tsx
+    - title: Projects
+      required: [projects]
+      properties:
+        projects:
+          title: Projects
+          type: object
+          ui:field: ProjectUpdates
+          ui:backstage:
+            review:
+              explode: false
+
+  steps:
+    - id: update
+      name: Open the pull requests
+      action: idp:update-projects
+      input:
+        title: ${{ parameters.title }}
+        reason: ${{ parameters.reason }}
+        projects: ${{ parameters.projects }}
+
+  output:
+    text:
+      - title: Pull requests
+        content: |
+          ${{ steps['update'].output.result }}
+
+          Each team tests and merges its own pull request. Until then, the running version stays.

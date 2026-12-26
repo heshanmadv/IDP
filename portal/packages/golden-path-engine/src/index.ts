@@ -26,6 +26,7 @@ export {
   type CurrentProject,
   type ProjectChange,
 } from './change';
+export { updateProject, type UpdateResult } from './update';
 export {
   previewProject,
   type Offer,

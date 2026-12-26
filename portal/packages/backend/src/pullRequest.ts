@@ -18,21 +18,29 @@ export interface PullRequest {
  * finishes the first one before the next.
  */
 export async function checkNoOpenChange(
-  { organization, request }: ProjectRegistry,
+  registry: ProjectRegistry,
   project: string,
 ) {
+  const url = await findOpenChange(registry, project);
+  if (url) {
+    throw new ConflictError(
+      `${project} already has an open change. Merge or close it first: ${url}`,
+    );
+  }
+}
+
+/** The address of a pull request of the portal that is still open. */
+export async function findOpenChange(
+  { organization, request }: ProjectRegistry,
+  project: string,
+): Promise<string | undefined> {
   const { status, body } = await request(
     `/repos/${organization}/${project}/pulls?state=open&per_page=100`,
   );
   if (status !== 200) {
     throw new Error(`GitHub answered ${status} for the pull requests`);
   }
-  const open = (body as any[]).find(pr => pr.head.ref.startsWith(BRANCH));
-  if (open) {
-    throw new ConflictError(
-      `${project} already has an open change. Merge or close it first: ${open.html_url}`,
-    );
-  }
+  return (body as any[]).find(pr => pr.head.ref.startsWith(BRANCH))?.html_url;
 }
 
 /** Creates one commit on a new branch, exactly on top of "base". */

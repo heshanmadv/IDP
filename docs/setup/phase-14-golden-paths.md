@@ -26,6 +26,8 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `templates/change-project/template.yaml` | the form *Change project*; its pages are in `portal/packages/app/src/modules/goldenPath/` |
 | `portal/packages/backend/src/createProject.ts` | checks the team and creates the files for the form |
 | `portal/packages/backend/src/changeProject.ts` | checks the team, shows a change and opens the pull request |
+| `templates/update-projects/template.yaml` | the form *Update projects*, only for the platform team |
+| `portal/packages/backend/src/updateProjects.ts` | finds the projects that need an update, and opens the pull requests |
 | `portal/packages/backend/src/approvalGate.ts` | the approval gate: checks every new version and approves it |
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/vm/` | installs and runs the deployment script of a VM |
@@ -41,6 +43,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `./scripts/idp.sh secrets <folder>` | creates encrypted passwords for new databases |
 | `./scripts/idp.sh check <folder>` | tests the project against the company rules |
 | `./scripts/idp.sh approve <folder> --registry <folder>` | the same check as the approval gate, by hand: for the first version of a project that was not made with the form, or when the portal is down |
+| `./scripts/idp.sh examples` | after a change in `platform/`: creates the expected files of all examples again |
 
 ## Set up once
 Replace `<user>@<server>` with your server login. Never paste a token into a chat or a file.
@@ -112,6 +115,43 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
 - Only a member of the team, or the platform team, can change a project. The server takes the team from `idp-projects`.
 - **Memory:** the preview shows the new total. An update needs room for one more copy of a service, so look at the free quota first:
   `kubectl describe quota -n <team>`.
+
+## Update all projects after a rule change (A5)
+The platform team changes a company rule or a golden path. Every project that it concerns then gets a pull request.
+This example moves the company from Java 21 to Java 25.
+
+1. **Laptop:** change the rule in `platform/standards/company.yaml`:
+   ```yaml
+   javaVersion: { default: 25, allowed: [21, 25] }
+   ```
+2. **Laptop:** create the examples again. `git diff` then shows what every project will get.
+   ```bash
+   cd ~/projects/IDP && ./scripts/idp.sh examples && git diff --stat
+   ```
+3. **GitHub:** commit and push. `Platform check` builds and starts the examples with the new rule. Continue when it is green.
+4. **Portal:** *Create* -> **Update projects**. Say what is new and why: the teams read this in their pull request.
+5. **Portal:** *Projects* lists who needs the update. *Show changes* shows every file. Leave out a project if you want to.
+6. **Portal:** *Review* -> **Open pull requests**. The result has a link for each project.
+7. **Teams:** each team tests and merges its own pull request. Until then, its running version stays.
+
+| File in the project | What the update does |
+|---|---|
+| Not edited | Replaces it with the new version |
+| Edited by the team | Keeps it. The pull request shows the platform's change, to add by hand |
+| Deleted by the team | Does not create it again, and says so |
+| Protected and edited | Restores it, and says so |
+| New in the golden path | Adds it |
+| Belongs to the team, such as application code and `README.md` | Never touches it |
+
+- **A choice in `idp.yaml` wins.** A project with `settings: { javaVersion: 21 }` stays on 21 while 21 is in `allowed`.
+  When you remove 21 from `allowed`, the update changes that line too.
+- **New golden path version:** when a change adds or removes files or options, raise `version` in `platform/golden-paths/`.
+  Projects with the old version then need the update before their next deployment.
+- **A changed protected file** (for example the build with the image scan) also blocks new deployments of a project until
+  its update is merged. Running versions are not affected.
+- **One open change for each project.** A project with an open pull request of the portal is left out: merge or close that first.
+- **Only the platform team** can use the form. The server checks it again.
+- **Several rules together:** push them all, then open the form once.
 
 ## The approval gate
 Every 2 minutes, the portal looks at the newest commit on `main` of each project in `idp-projects`. It runs the same
@@ -525,7 +565,7 @@ public class CallPayments {
 - Consul has the Business Source License: free to use inside a company, but not to sell as a service.
 
 ## Change a project by hand
-The form *Change project* does the same. By hand, you can also remove a service or a database, or move to a newer golden path.
+The form *Change project* does the same. By hand, you can also remove a service or a database.
 
 1. **Laptop:** on a new branch of the project, change `idp.yaml` or `score/`. Then update the files and check them.
    ```bash
@@ -550,6 +590,10 @@ The form *Change project* does the same. By hand, you can also remove a service 
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | Form: *is not a member of* | the team of the user in `catalog/org/users.yaml` |
 | Node.js build: *npm ci* says that the files *are not in sync* | run `npm install` in the folder of the service, and commit `package-lock.json` too |
+| *Update projects* does not open, or has no steps | your user is not in `platform-team` (`catalog/org/users.yaml`) |
+| *Update projects*: a project is *Up to date*, but you expected a change | its `idp.yaml` has an own value in `settings`, or the change is not on `main` yet |
+| Card *Approval*: *the platform has a newer version* | merge the pull request *Platform update*, or ask the platform team for one |
+| Pull request *Platform update* fails: *release version 25 not supported* | an edited Dockerfile still has the old Java: add the change from the text of the pull request |
 | *Add existing project*: *There is no repository ... that you may write to* | the name is wrong, or your GitHub user has no write access |
 | Build of an existing project: *... is missing* | add the lines from the text of the pull request to `pom.xml` |
 | Build of an existing project: *Scan the image* fails | an old library has a critical problem: update Spring Boot first |

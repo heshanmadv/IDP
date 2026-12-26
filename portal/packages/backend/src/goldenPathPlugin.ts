@@ -30,6 +30,7 @@ import {
   readPlatform,
 } from './newProject';
 import { ProjectRegistry } from './projectRegistry';
+import { listUpdates } from './updateProjects';
 import type { z } from 'zod/v3';
 
 /**
@@ -38,6 +39,7 @@ import type { z } from 'zod/v3';
  * shows the choices of one, and POST /changes/preview shows what a change does.
  * POST /existing/inspect and /existing/preview do the same for a repository that
  * is not on the platform yet.
+ * GET /updates shows the platform team which projects need an update.
  * GET /approvals/<project> shows why its newest commit is deployed, or not.
  */
 export function createRouter(
@@ -101,6 +103,9 @@ export function createRouter(
         ),
       ),
     );
+  });
+  router.get('/updates', async (req, res) => {
+    res.json(await listUpdates(await user(req), options));
   });
   router.get('/approvals/:project', async (req, res) => {
     await user(req);

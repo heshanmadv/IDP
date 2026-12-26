@@ -490,7 +490,7 @@ Every change is a pull request in the project's repository. The portal never cha
 | Options, new service, new database | The form *Change project*, or `idp.yaml` with `idp.sh render`. Both give the same result. |
 | Remove a service or a database | Only by hand, because data can be lost |
 | Another language, architecture or target | A new project |
-| New golden path version | A5 |
+| New company rule or golden path version | The platform team: *Update projects* (A5) |
 
 ```text
 Page 1  Project       choose one of your team's projects
@@ -505,7 +505,7 @@ Page 4  Review        Open pull request
 - **Edited files are kept**, with the rules of `idp render`. The pull request lists them, because the team may have to add
   the change by hand.
 - **Only `idp.yaml` and `score/` say what the project wants.** The form changes these two and lets the engine do the rest.
-- **A project with an older golden path version is refused** with a clear message until A5 can update it.
+- **A project with an older golden path version is refused** with a clear message, until the platform team updates it (A5).
 - **Only the team of the project, or the platform team, may do it.** The team comes from `idp-projects`, not from the form.
 - **The preview has an id**, a hash of its result. The action makes the change again and stops when the id is different, so
   the pull request is always what the developer saw. New passwords and the platform commit do not count.
@@ -567,7 +567,7 @@ Not part of step 6: a database, Consul or a VM for Node.js. They come when a tea
 
 **Done when:** a pull request is open on a copy of a real older Java project, and its build passes.
 
-## 13. A5: safe updates
+## 13. A5: safe updates ✅
 
 In A3 a team changes **its own** project. Here the platform team changes a rule or a golden path, and **every affected
 project** gets a pull request.
@@ -580,7 +580,27 @@ project** gets a pull request.
 | Deleted by the team | Don't create it again; mention it |
 | New in the golden path | Add it |
 
-Code: `golden-path-engine/src/update.ts`, action `idp:update`, template `templates/roll-out-standard`. The template gets the tag `infra`, so the **existing** permission rule already limits it to the platform team.
+```text
+Page 1  Reason        what is new, and what the teams should test
+Page 2  Projects      who needs the update, with every changed file; who is up to date; who has an open pull request
+Page 3  Review        Open pull requests
+```
+
+| Decision | Reason |
+|---|---|
+| A person starts it, not a timer | The platform team decides when, collects several rules, and explains them |
+| A project is affected when its **result** is different | No list of "who uses Java": a Node.js project is left out by itself |
+| `idp.lock` has the platform commit, and the portal reads that older platform too | The pull request says "Java 21 -> 25", and shows only the platform's part of a change in an edited file |
+| Only commits from our own `main` are read as an older platform | A team can write anything into `idp.lock` |
+| An allowed choice in `idp.yaml` stays | The team made it on purpose |
+| One project with a problem does not stop the others | The result has one line for each project |
+
+| Code | Purpose |
+|---|---|
+| `golden-path-engine/src/update.ts` | Moves a project to the current versions; the rules for files are shared with *Change project* |
+| `updateProjects.ts` in the backend | `GET /updates`, action `idp:update-projects` |
+| `UpdatesField.tsx`, `templates/update-projects` | The form. Its tag `infra` limits it to the platform team, and the backend checks the group again |
+| `idp.sh examples` | Creates the expected files of the examples again after a rule change |
 
 **Done when:** changing the Java version in the standards opens a pull request on each affected project, and a deliberately edited Dockerfile is not overwritten.
 

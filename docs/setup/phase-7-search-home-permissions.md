@@ -27,7 +27,7 @@ The allow-all policy is replaced by our own: `portal/packages/backend/src/permis
 
 Notes
 - Membership comes from the catalog (`catalog/org/users.yaml`: `memberOf`). `heshanmadv` is in `platform-team`, so you are an admin; sign in as **Guest** to see the restricted behaviour.
-- Rule 4 has no effect until a template has the tag `infra` (e.g. the Terraform templates planned later).
+- Rule 4 protects the template *Update projects* (Phase 14), which has the tag `infra`.
 - Unit tests: `permissionPolicy.test.ts` (6 tests), run with `yarn test permissionPolicy` in `portal/packages/backend`.
 - Groups are matched by reference `group:default/platform-team`; renaming the group requires changing `PLATFORM_ADMIN_GROUP`.
 

@@ -4,7 +4,14 @@ import { checkProject } from './check';
 import { offeredOptions, Todo } from './adopt';
 import { NewProject, workload } from './create';
 import { IdpError } from './errors';
-import { createLock, hash, LOCK_FILE, sameText, writeLock } from './lock';
+import {
+  createLock,
+  hash,
+  LOCK_FILE,
+  readLock,
+  sameText,
+  writeLock,
+} from './lock';
 import { planChanges, planRemovals } from './plan';
 import { memoryOf } from './preview';
 import { goldenPathId } from './recommend';
@@ -128,29 +135,7 @@ export function changeProject(
   const oldFiles = render(before, platform);
   const newFiles = render(after, platform);
 
-  const result: FileMap = new Map(wanted);
-  const restored = new Set<string>();
-  const byHand: ByHand[] = [];
-  for (const { file, action } of planChanges(wanted, newFiles)) {
-    if (action === 'keep-edited' || action === 'keep-deleted') {
-      const old = oldFiles.find(f => f.path === file.path);
-      // Nothing to do by hand when this change does not concern the file.
-      if (old && old.content !== file.content) {
-        byHand.push({
-          path: file.path,
-          reason: action === 'keep-edited' ? 'edited' : 'deleted',
-          diff: diff(file.path, old.content, file.content),
-        });
-      }
-    } else if (action !== 'unchanged') {
-      result.set(file.path, file.content);
-      if (action === 'restore') restored.add(file.path);
-    }
-  }
-  for (const { path, edited } of planRemovals(wanted, newFiles)) {
-    if (edited) byHand.push({ path, reason: 'not-needed' });
-    else result.delete(path);
-  }
+  const { result, restored, byHand } = replaceFiles(wanted, newFiles, oldFiles);
   const finished = finish(
     existing,
     result,
@@ -166,6 +151,51 @@ export function changeProject(
     memory: { ...finished.memory, before: memoryOf(before, oldFiles) },
     result,
   };
+}
+
+/**
+ * Puts the new files into a project, but never over an edit of the team.
+ * "oldFiles" is what the platform made before, when that is known.
+ */
+export function replaceFiles(
+  wanted: FileMap,
+  newFiles: GeneratedFile[],
+  oldFiles?: GeneratedFile[],
+) {
+  const recorded = readLock(wanted)?.files ?? {};
+  const result: FileMap = new Map(wanted);
+  const restored = new Set<string>();
+  const byHand: ByHand[] = [];
+  for (const { file, action } of planChanges(wanted, newFiles)) {
+    const { path, content, mode } = file;
+    if (action === 'keep-edited' || action === 'keep-deleted') {
+      const old = oldFiles?.find(f => f.path === path)?.content;
+      if (mode === 'once') {
+        // The team did not delete a file that it never had.
+        if (oldFiles && old === undefined) result.set(path, content);
+        continue;
+      }
+      const known = recorded[path];
+      // Nothing to do by hand when the platform's own version is the same.
+      if (known === hash(content)) continue;
+      const base = old !== undefined && hash(old) === known ? old : undefined;
+      let reason: ByHand['reason'] = 'existing';
+      if (known) reason = action === 'keep-edited' ? 'edited' : 'deleted';
+      byHand.push({
+        path,
+        reason,
+        diff: diff(path, base ?? wanted.get(path) ?? '', content),
+      });
+    } else if (action !== 'unchanged') {
+      result.set(path, content);
+      if (action === 'restore') restored.add(path);
+    }
+  }
+  for (const { path, edited } of planRemovals(wanted, newFiles)) {
+    if (edited) byHand.push({ path, reason: 'not-needed' });
+    else result.delete(path);
+  }
+  return { result, restored, byHand };
 }
 
 /** Adds the passwords and idp.lock to the result, and compares it. */
@@ -195,6 +225,21 @@ export function finish(
   };
 }
 
+type YamlChange = [key: (string | number)[], value: unknown];
+
+/** Keeps the comments and the order of the team. */
+export function editYaml(text: string, changes: YamlChange[]) {
+  const document = parseDocument(text);
+  for (const [key, value] of changes) {
+    document.setIn(key, document.createNode(value));
+  }
+  const changed = document.toString({ lineWidth: 0 });
+  // The library writes "[ a, b ]". Most people write "[a, b]".
+  return text.includes('[ ')
+    ? changed
+    : changed.replace(/\[ ([\w, -]*) \]/g, '[$1]');
+}
+
 function applyChoices(
   existing: FileMap,
   { options = {}, newServices = [], newDatabases = [], port }: ProjectChange,
@@ -203,22 +248,8 @@ function applyChoices(
 ) {
   const files: FileMap = new Map(existing);
   const summary: string[] = [];
-  // Keeps the comments and the order of the team.
-  const edit = (path: string, changes: [(string | number)[], unknown][]) => {
-    const text = files.get(path)!;
-    const document = parseDocument(text);
-    for (const [key, value] of changes) {
-      document.setIn(key, document.createNode(value));
-    }
-    const changed = document.toString({ lineWidth: 0 });
-    // The library writes "[ a, b ]". Most people write "[a, b]".
-    files.set(
-      path,
-      text.includes('[ ')
-        ? changed
-        : changed.replace(/\[ ([\w, -]*) \]/g, '[$1]'),
-    );
-  };
+  const edit = (path: string, changes: YamlChange[]) =>
+    files.set(path, editYaml(files.get(path)!, changes));
 
   const wanted: [string[], string][] = [];
   for (const [name, value] of Object.entries(options)) {
@@ -275,10 +306,12 @@ function applyChoices(
   if (!summary.length) throw new IdpError(['nothing is different yet']);
   const added = names
     .slice(current.services.length)
-    .map((name, i): [(string | number)[], unknown] => [
-      ['services', current.services.length + i],
-      name,
-    ]);
+    .map(
+      (name, i): YamlChange => [
+        ['services', current.services.length + i],
+        name,
+      ],
+    );
   if (wanted.length || added.length) edit('idp.yaml', [...wanted, ...added]);
   return { files, summary };
 }

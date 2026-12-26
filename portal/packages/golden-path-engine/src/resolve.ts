@@ -52,7 +52,7 @@ export function resolveProject(
   }
   if (goldenPath.metadata.version !== version) {
     problems.push(
-      `idp.yaml: golden path ${pathName} is now version ${goldenPath.metadata.version}, not ${version}. Update the project first.`,
+      `idp.yaml: golden path ${pathName} is now version ${goldenPath.metadata.version}, not ${version}. The platform team can update the project: Create -> Update projects.`,
     );
   }
   for (const [key, wanted] of Object.entries(project.requirements)) {

@@ -13,6 +13,7 @@ Welcome. This is the documentation of our internal developer platform, built on
 | Create a Java or Node.js project (code, build, deployment, monitoring, docs) | **Create** -> *New project* |
 | Add an existing Spring Boot project | **Create** -> *Add existing project* |
 | Change a project with a pull request | **Create** -> *Change project* |
+| Update all projects after a rule change (platform team) | **Create** -> *Update projects* |
 | Documentation next to the code | **Docs** (this page) |
 
 ## Where to start

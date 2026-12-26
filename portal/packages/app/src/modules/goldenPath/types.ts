@@ -107,3 +107,13 @@ export interface ChangePreview {
   problems: string[];
   memory: { before: number; after: number };
 }
+
+/** One project in the answer of GET /api/golden-path/updates. */
+export interface ProjectUpdate {
+  name: string;
+  team: string;
+  state: 'needed' | 'current' | 'open' | 'problem';
+  change?: ChangePreview;
+  url?: string;
+  message?: string;
+}

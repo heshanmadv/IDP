@@ -184,6 +184,8 @@ export function describe(
     'summary' | 'files' | 'byHand' | 'problems' | 'todo' | 'notes'
   >,
   user: string,
+  /** Why the platform team changes the project. */
+  reason?: string,
   withDiffs = true,
 ): string {
   const { summary, files, byHand, problems, todo = [], notes = [] } = result;
@@ -191,6 +193,7 @@ export function describe(
     files.filter(file => file.action === action).length;
   const restored = files.filter(file => file.action === 'restore');
   const lines = [
+    ...(reason ? [reason, ''] : []),
     ...summary.map(line => `- ${line}`),
     '',
     `${count('add')} files added, ${count('update')} updated, ${count(
@@ -222,8 +225,8 @@ export function describe(
   }
   if (byHand.length) {
     lines.push('', '### Not changed, please look at these files');
-    for (const { path, reason, diff } of byHand) {
-      lines.push(`- \`${path}\`: ${REASONS[reason]}`);
+    for (const { path, reason: why, diff } of byHand) {
+      lines.push(`- \`${path}\`: ${REASONS[why]}`);
       if (diff && withDiffs)
         lines.push('', '````diff', diff.trimEnd(), '````', '');
     }
@@ -238,7 +241,7 @@ export function describe(
   );
   const text = lines.join('\n');
   return text.length > MAX_TEXT && withDiffs
-    ? describe(result, user, false)
+    ? describe(result, user, reason, false)
     : text;
 }
 

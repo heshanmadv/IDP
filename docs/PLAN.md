@@ -110,7 +110,7 @@ IDP/
 │   └── plugins/                 NEW  golden path API, form fields, template actions
 ├── platform/                    NEW  schema, golden paths, modules, standards, examples
 ├── catalog/                     teams, users, domains, systems, components, APIs, resources
-├── templates/                   the forms New project, Change project and Add existing project
+├── templates/                   the forms New project, Change project, Add existing project and Update projects
 ├── deploy/
 │   ├── argocd/                  root.yaml and one file per application
 │   └── k8s/                     portal, postgres, monitoring
@@ -239,7 +239,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
 | A3 ✅ | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 ✅ | Existing projects | A pull request is open on a real older project |
-| A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
+| A5 ✅ | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
 
 **Steps of A3**, one at a time ([details](design/adaptive-idp.md#11-a3-use-it-from-the-portal)):
@@ -324,7 +324,7 @@ Recommendation: choose the cloud the company or university already uses.
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Built |
 | 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | Built |
 | 12 | **Existing projects** | An older Java project joins through a pull request | Built |
-| 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
+| 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Built |
 | 14 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built |
 | 15 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
 
@@ -332,5 +332,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A5: a changed company rule opens a pull request on each affected project, see the
-[design](design/adaptive-idp.md#13-a5-safe-updates).
+Phase 14, milestone A6: logs, traces, cluster policies and alert messages, see the
+[design](design/adaptive-idp.md#14-a6-complete-observability-and-security).

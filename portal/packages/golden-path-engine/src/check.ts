@@ -1,6 +1,6 @@
 import { parseAllDocuments } from 'yaml';
 import { IdpError } from './errors';
-import { sameText } from './lock';
+import { hash, readLock, sameText } from './lock';
 import { render } from './render';
 import { resolveProject } from './resolve';
 import { checkPasswords } from './secrets';
@@ -37,8 +37,12 @@ export function checkProject(files: FileMap, platform: Platform): string[] {
     if (current === undefined) {
       problems.push(`${file.path}: protected file is missing`);
     } else if (!sameText(current, file.content)) {
+      // Also refused when only the platform changed, because of the new rule.
+      const unedited = readLock(files)?.files[file.path] === hash(current);
       problems.push(
-        `${file.path}: protected file was changed. Run "idp render" to restore it.`,
+        unedited
+          ? `${file.path}: the platform has a newer version. Merge its update, or ask the platform team for one.`
+          : `${file.path}: protected file was changed. Run "idp render" to restore it.`,
       );
     }
   }

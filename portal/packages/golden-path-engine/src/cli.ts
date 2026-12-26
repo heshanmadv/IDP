@@ -13,7 +13,8 @@ import { describeRecommendation, recommend } from './recommend';
 import { render } from './render';
 import { resolveProject } from './resolve';
 import { createPasswords, passwordFile } from './secrets';
-import { ResolvedProject, ResolvedService } from './types';
+import { FileMap, ResolvedProject, ResolvedService } from './types';
+import { useCurrentVersions } from './update';
 
 const HELP = `Usage: idp <command> <project folder> [options]
        idp recommend --language <l> --architecture <a> --target <t> [--<option> <value>]
@@ -29,6 +30,8 @@ const HELP = `Usage: idp <command> <project folder> [options]
                --registry <folder>   clone of the idp-projects repository
                --environment <name>  default: the first one in idp.yaml
              Set GITHUB_TOKEN to a token that can read Actions.
+  examples   After a change of the platform: create the expected files of
+             platform/examples again. Needs no project folder.
 
   --platform <folder>   default: the platform folder of this repository
 `;
@@ -76,6 +79,10 @@ async function run(args: string[], repository: string) {
   const [command, folder, ...rest] = positionals;
   if (values.help || !command) {
     print(HELP);
+    return;
+  }
+  if (command === 'examples' && !folder) {
+    updateExamples(repository);
     return;
   }
   if (!folder || rest.length) throw new IdpError(['give one project folder']);
@@ -164,6 +171,46 @@ async function run(args: string[], repository: string) {
     );
   } else {
     throw new IdpError([`unknown command "${command}"`]);
+  }
+}
+
+/** Look at the difference in Git: this is what every project gets. */
+function updateExamples(repository: string) {
+  const { platform } = openPlatform(repository);
+  const examples = path.join(repository, 'platform/examples');
+  for (const name of fs.readdirSync(examples).sort()) {
+    const input = readFolder(path.join(examples, name, 'input'));
+    const old = readFolder(path.join(examples, name, 'expected'));
+    // An older project gets idp.yaml and score/ only when it joins.
+    const own: FileMap = new Map(
+      [...old].filter(([file]) => /^(idp\.yaml$|score\/)/.test(file)),
+    );
+    const { files } = useCurrentVersions(new Map([...own, ...input]), platform);
+    const expected: FileMap = new Map([
+      ...[...own.keys()].map(file => [file, files.get(file)!] as const),
+      ...render(resolveProject(files, platform), platform)
+        .filter(file => !input.has(file.path))
+        .map(file => [file.path, file.content] as const),
+    ]);
+    let changed = 0;
+    const write = (part: string, file: string, content?: string) => {
+      const target = path.join(examples, name, part, file);
+      if (content === undefined) fs.rmSync(target);
+      else {
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content);
+      }
+      changed++;
+    };
+    if (files.get('idp.yaml') !== input.get('idp.yaml') && !own.size) {
+      write('input', 'idp.yaml', files.get('idp.yaml'));
+    }
+    for (const file of new Set([...old.keys(), ...expected.keys()])) {
+      if (old.get(file) !== expected.get(file)) {
+        write('expected', file, expected.get(file));
+      }
+    }
+    print(`  ${name.padEnd(16)} ${changed} files changed`);
   }
 }
 
