@@ -14,6 +14,7 @@ on:
       - 'deploy/argocd/apps/sealed-secrets.yaml'
       - 'deploy/argocd/apps/consul.yaml'
       - '.github/workflows/platform-check.yaml'
+      - '.github/scripts/**'
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -80,15 +81,7 @@ jobs:
           sed -i '0,/<dependencies>/s||<dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency><dependency><groupId>io.micrometer</groupId><artifactId>micrometer-registry-prometheus</artifactId><scope>runtime</scope></dependency>|' pom.xml
       - name: Test and build the example service
         working-directory: platform/examples/${{ matrix.project }}/expected
-        run: |
-          set -o pipefail
-          log="$RUNNER_TEMP/build.log"
-          if ! docker build --progress plain -t example -f services/${{ matrix.service }}/Dockerfile . 2>&1 | tee "$log"; then
-            # Shows the reason on the summary page of the run.
-            reason="$(grep 'ERROR' "$log" | head -8 | cut -c1-300 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
-            echo "::error title=The image build failed::$reason"
-            exit 1
-          fi
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/build-image.sh" example services/${{ matrix.service }}/Dockerfile
       - name: Scan the image
         if: matrix.project != 'old-shop' # its libraries are old on purpose
         # v0.35.0, with Trivy v0.69.3
@@ -214,7 +207,7 @@ jobs:
         run: |
           for service in orders payments; do
             image="ghcr.io/adaptive-idp/online-orders-$service:not-built-yet"
-            docker build -q -t "$image" -f "services/$service/Dockerfile" .
+            bash "$GITHUB_WORKSPACE/.github/scripts/build-image.sh" "$image" "services/$service/Dockerfile"
             kind load docker-image "$image"
           done
       - name: Deploy it
@@ -311,7 +304,7 @@ jobs:
           cp -r platform/examples/billing/input /tmp/git/billing.git
           ./scripts/idp.sh render /tmp/git/billing.git
           ./scripts/idp.sh check /tmp/git/billing.git
-          docker build -q -t "$IMAGE:$GOOD" -f /tmp/git/billing.git/services/app/Dockerfile /tmp/git/billing.git
+          (cd /tmp/git/billing.git && bash "$GITHUB_WORKSPACE/.github/scripts/build-image.sh" "$IMAGE:$GOOD" services/app/Dockerfile)
           docker tag "$IMAGE:$GOOD" "$IMAGE:$FIXED"
           # It starts, but listens on the wrong port, so its health check fails.
           printf 'FROM %s\nENV SERVER_PORT=9999\n' "$IMAGE:$GOOD" | docker build -q -t "$IMAGE:$BROKEN" -
