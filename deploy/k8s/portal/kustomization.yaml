@@ -15,4 +15,4 @@ configMapGenerator:
 # The GitHub Actions workflow (.github/workflows/portal-image.yaml) rewrites newTag.
 images:
   - name: ghcr.io/heshanmadv/idp-portal
-    newTag: 875eec27e396269185d821a95cda650c28eb00bd
+    newTag: b9f2c9561fd620e9bafe051c35b7582bfe32d083
