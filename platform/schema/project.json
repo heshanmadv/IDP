@@ -32,7 +32,25 @@
     "options": { "type": "object", "additionalProperties": { "type": "string" } },
     "settings": { "type": "object", "additionalProperties": { "type": ["string", "integer"] } },
     "services": { "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/name" } },
+    "existingCode": {
+      "description": "For code that is older than the project on this platform: where the code of each service is. The platform then creates no code.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["folder"],
+        "properties": {
+          "folder": { "$ref": "#/$defs/folder", "description": "Where the build starts. \".\" is the root of the repository." },
+          "module": { "$ref": "#/$defs/folder", "description": "Only for a build with several modules: the folder of this one, seen from \"folder\"." }
+        }
+      }
+    },
     "environments": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["dev", "test", "prod"] } }
   },
-  "$defs": { "name": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "minLength": 2, "maxLength": 40 } }
+  "$defs": {
+    "folder": { "type": "string", "pattern": "^(\\.|\\w[\\w.-]*(/\\w[\\w.-]*)*)$", "maxLength": 200 },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "minLength": 2, "maxLength": 40 }
+  }
 }

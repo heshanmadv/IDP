@@ -1,0 +1,23 @@
+# What this project needs. After a change: idp.sh render <this folder>
+apiVersion: idp/v1
+kind: Project
+metadata:
+  name: old-shop
+  owner: team-orders
+requirements:
+  language: java
+  architecture: microservices
+  target: kubernetes
+goldenPath: java-microservices-kubernetes@1.2.0
+options:
+  registry: ghcr
+  discovery: none
+  database: none
+  monitoring: basic
+services:
+  - app
+existingCode:
+  app:
+    folder: .
+environments:
+  - dev

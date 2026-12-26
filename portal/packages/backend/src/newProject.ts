@@ -8,7 +8,7 @@ import { loadPlatform, NewProject } from '@internal/golden-path-engine';
 import { z } from 'zod/v3';
 import { PLATFORM_ADMIN_GROUP } from './permissionPolicy';
 
-const TEAM = 'group:default/';
+export const TEAM = 'group:default/';
 
 /** What the developer fills in: templates/adaptive-project/template.yaml */
 export const answersSchema = z.object({

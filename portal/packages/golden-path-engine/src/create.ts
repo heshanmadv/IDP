@@ -14,7 +14,7 @@ import {
 import { render } from './render';
 import { resolveProject } from './resolve';
 import { createPasswords } from './secrets';
-import { FileMap, Platform } from './types';
+import { FileMap, GoldenPath, Platform, Project } from './types';
 
 export interface NewProject {
   name: string;
@@ -67,26 +67,13 @@ export function findGoldenPaths(
 
 /** The preview uses this too, so it always shows what is really created. */
 export function createFiles(
-  { name, description, owner, system, services }: NewProject,
+  project: NewProject,
   { goldenPath, options }: Match,
   platform: Platform,
 ) {
+  const { services } = project;
   const files: FileMap = new Map();
-  files.set(
-    'idp.yaml',
-    `# What this project needs. After a change: idp.sh render <this folder>\n${stringify(
-      {
-        apiVersion: 'idp/v1',
-        kind: 'Project',
-        metadata: { name, description, owner, system },
-        requirements: goldenPath.fits,
-        goldenPath: goldenPathId(goldenPath),
-        options,
-        services: services.map(s => s.name),
-        environments: ['dev'],
-      },
-    )}`,
-  );
+  files.set('idp.yaml', projectFile({ ...project, goldenPath, options }));
   // Each language has its own usual amount of memory.
   const values = Object.assign(
     {},
@@ -107,6 +94,35 @@ export function createFiles(
   for (const [path, content] of passwords) files.set(path, content);
   throwIfAny(checkProject(files, platform));
   return { files, resolved, generated, passwords };
+}
+
+/** The first idp.yaml. Later, the team owns it. */
+export function projectFile(project: {
+  name: string;
+  description?: string;
+  owner: string;
+  system?: string;
+  goldenPath: GoldenPath;
+  options: Record<string, string>;
+  settings?: Project['settings'];
+  services: { name: string }[];
+  existingCode?: Project['existingCode'];
+}) {
+  const { name, description, owner, system, goldenPath } = project;
+  return `# What this project needs. After a change: idp.sh render <this folder>\n${stringify(
+    {
+      apiVersion: 'idp/v1',
+      kind: 'Project',
+      metadata: { name, description, owner, system },
+      requirements: goldenPath.fits,
+      goldenPath: goldenPathId(goldenPath),
+      options: project.options,
+      settings: project.settings,
+      services: project.services.map(s => s.name),
+      existingCode: project.existingCode,
+      environments: ['dev'],
+    },
+  )}`;
 }
 
 export function workload(

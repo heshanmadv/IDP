@@ -25,5 +25,3 @@ files:
   # Protected: the image was not scanned by the project's build, so teams must not change it.
   - { template: kustomization.yaml, path: deploy/k8s/database/kustomization.yaml, mode: protected }
   - { template: server.yaml, path: 'deploy/k8s/database/<< service.name >>.yaml', forEach: database, mode: protected }
-  # Also tells the parent pom.xml that this service needs the database libraries.
-  - { template: idp-test-database.properties, path: 'services/<< service.name >>/src/test/resources/idp-test-database.properties', forEach: database, mode: protected }

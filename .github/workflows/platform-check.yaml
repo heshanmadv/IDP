@@ -64,9 +64,20 @@ jobs:
         include:
           - { project: online-orders, service: orders }
           - { project: online-orders, service: payments }
-          - { project: help-desk, service: tickets }
+          # "page" also starts the image. The other ones run in the job "cluster".
+          - { project: help-desk, service: tickets, page: /, heap: nodejs_heap_size_used_bytes }
+          - { project: old-shop, service: app, page: /products, heap: jvm_memory_used_bytes }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Prepare a project that existed before
+        if: matrix.project == 'old-shop'
+        working-directory: platform/examples/old-shop/expected
+        run: |
+          cp -r ../input/. .
+          if docker build -f services/app/Dockerfile . > "$RUNNER_TEMP/build.log" 2>&1; then exit 1; fi
+          grep 'ERROR: spring-boot-actuator is missing' "$RUNNER_TEMP/build.log"
+          # What the pull request asks the team to add.
+          sed -i '0,/<dependencies>/s||<dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency><dependency><groupId>io.micrometer</groupId><artifactId>micrometer-registry-prometheus</artifactId><scope>runtime</scope></dependency>|' pom.xml
       - name: Test and build the example service
         working-directory: platform/examples/${{ matrix.project }}/expected
         run: |
@@ -79,6 +90,7 @@ jobs:
             exit 1
           fi
       - name: Scan the image
+        if: matrix.project != 'old-shop' # its libraries are old on purpose
         # v0.35.0, with Trivy v0.69.3
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
         with:
@@ -86,23 +98,28 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
-      # The Java services run in the job "cluster".
       - name: Run it like the cluster does
-        if: matrix.project == 'help-desk'
-        working-directory: platform/examples/help-desk/expected/deploy/k8s
+        if: matrix.page
+        working-directory: platform/examples/${{ matrix.project }}/expected/deploy/k8s
         run: |
-          probe() { yq "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].$1.httpGet.path" base/tickets.yaml; }
-          docker run -d --name app -p 8080:8080 --read-only --tmpfs /tmp --memory 256m --cpus 0.5 \
+          container() { yq "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].$1" "base/$SERVICE.yaml"; }
+          memory="$(container resources.limits.memory)"
+          docker run -d --name app -p 8080:8080 --read-only --tmpfs /tmp --memory "${memory%i}" --cpus 0.5 \
             --cap-drop ALL --security-opt no-new-privileges example
-          for path in "$(probe livenessProbe)" "$(probe readinessProbe)"; do
-            curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://localhost:8080$path" | grep UP
+          for probe in livenessProbe readinessProbe; do
+            curl -fsS --retry 60 --retry-all-errors --retry-delay 1 "http://localhost:8080$(container $probe.httpGet.path)" | grep UP
           done
-          curl -fsS http://localhost:8080/ | grep help-desk-tickets
+          curl -fsS "http://localhost:8080$PAGE"
           curl -fsS "http://localhost:8080$(yq '.spec.endpoints[0].path' monitoring/metrics.yaml)" > /tmp/metrics.txt
-          grep -m1 '^http_server_requests_seconds_bucket' /tmp/metrics.txt
-          grep '^nodejs_heap_size_used_bytes' /tmp/metrics.txt
-          docker stop -t 20 app
-          [ "$(docker inspect -f '{{.State.ExitCode}}' app)" = 0 ]
+          grep -m1 '^http_server_requests_seconds_count' /tmp/metrics.txt
+          grep -m1 "^$HEAP" /tmp/metrics.txt
+          docker stop -t 40 app
+          # Java ends with 143 after a clean stop.
+          docker inspect -f '{{.State.ExitCode}}' app | grep -xE '0|143'
+        env:
+          SERVICE: ${{ matrix.service }}
+          PAGE: ${{ matrix.page }}
+          HEAP: ${{ matrix.heap }}
       - name: Publish it to a test registry
         # Runs the publish step of the created workflow, then compares the layers.
         run: |

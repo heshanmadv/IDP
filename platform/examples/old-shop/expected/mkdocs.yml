@@ -1,0 +1,5 @@
+site_name: old-shop
+nav:
+  - Home: index.md
+plugins:
+  - techdocs-core

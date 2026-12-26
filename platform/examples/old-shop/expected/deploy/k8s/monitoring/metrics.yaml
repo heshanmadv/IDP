@@ -1,0 +1,21 @@
+# Generated and protected by the IDP. Tells Prometheus where to read the metrics.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: old-shop
+  labels:
+    app.kubernetes.io/part-of: old-shop
+    app.kubernetes.io/managed-by: idp
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: old-shop
+      app.kubernetes.io/managed-by: idp
+  # The label "job" of every metric is the full name of the service.
+  jobLabel: app.kubernetes.io/name
+  # Protects Prometheus from a service that creates far too many metrics.
+  sampleLimit: 5000
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 30s

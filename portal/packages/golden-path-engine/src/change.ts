@@ -1,6 +1,7 @@
 import { createTwoFilesPatch } from 'diff';
 import { parseDocument, stringify } from 'yaml';
 import { checkProject } from './check';
+import { offeredOptions, Todo } from './adopt';
 import { NewProject, workload } from './create';
 import { IdpError } from './errors';
 import { createLock, hash, LOCK_FILE, sameText, writeLock } from './lock';
@@ -10,7 +11,7 @@ import { goldenPathId } from './recommend';
 import { render } from './render';
 import { resolveProject } from './resolve';
 import { createPasswords } from './secrets';
-import { FileMap, Platform, ResolvedProject } from './types';
+import { FileMap, GeneratedFile, Platform, ResolvedProject } from './types';
 
 /** The choices of an existing project, and what else its golden path offers. */
 export interface CurrentProject {
@@ -45,9 +46,10 @@ export interface ChangedFile {
 }
 
 /** A file that belongs to the team now, so the platform does not touch it. */
-export interface FileByHand {
+export interface ByHand {
   path: string;
-  reason: 'edited' | 'deleted' | 'not-needed';
+  /** existing: it was there before the project joined the platform. */
+  reason: 'edited' | 'deleted' | 'not-needed' | 'existing';
   /** What the platform would have changed in its own version of the file. */
   diff?: string;
 }
@@ -57,7 +59,10 @@ export interface ChangeResult {
   id: string;
   summary: string[];
   files: ChangedFile[];
-  byHand: FileByHand[];
+  byHand: ByHand[];
+  /** Only for a project that joins: what the team must do before it merges. */
+  todo?: Todo[];
+  notes?: string[];
   /** Company rules that the result breaks. It would not be deployed. */
   problems: string[];
   /** The most memory that the project may use, in MiB. */
@@ -71,15 +76,22 @@ export function currentProject(
   const resolved = resolveProject(files, platform);
   const goldenPath = platform.goldenPaths.get(resolved.goldenPath.name)!;
   const { architecture, target } = resolved.requirements;
+  const ownCode = resolved.services.some(s => s.code);
+  const offered = ownCode
+    ? offeredOptions(goldenPath, platform) ?? []
+    : Object.entries(goldenPath.options).map(([name, { allowed }]) => ({
+        name,
+        allowed,
+      }));
   return {
     name: resolved.project.name,
     goldenPath: {
       id: goldenPathId(goldenPath),
       title: goldenPath.metadata.title,
     },
-    options: Object.entries(goldenPath.options)
-      .filter(([name]) => name !== 'database')
-      .map(([name, { allowed }]) => ({
+    options: offered
+      .filter(({ name }) => name !== 'database')
+      .map(({ name, allowed }) => ({
         name,
         value: resolved.options[name],
         allowed,
@@ -88,7 +100,8 @@ export function currentProject(
       name,
       database,
     })),
-    canAddServices: architecture !== 'monolith',
+    // Its code must exist first, so that is a change by hand.
+    canAddServices: architecture !== 'monolith' && !ownCode,
     canAddDatabases: Boolean(goldenPath.options.database),
     port: target === 'vm' ? resolved.services[0].port : undefined,
   };
@@ -117,7 +130,7 @@ export function changeProject(
 
   const result: FileMap = new Map(wanted);
   const restored = new Set<string>();
-  const byHand: FileByHand[] = [];
+  const byHand: ByHand[] = [];
   for (const { file, action } of planChanges(wanted, newFiles)) {
     if (action === 'keep-edited' || action === 'keep-deleted') {
       const old = oldFiles.find(f => f.path === file.path);
@@ -138,6 +151,32 @@ export function changeProject(
     if (edited) byHand.push({ path, reason: 'not-needed' });
     else result.delete(path);
   }
+  const finished = finish(
+    existing,
+    result,
+    after,
+    newFiles,
+    platform,
+    restored,
+  );
+  return {
+    ...finished,
+    summary,
+    byHand,
+    memory: { ...finished.memory, before: memoryOf(before, oldFiles) },
+    result,
+  };
+}
+
+/** Adds the passwords and idp.lock to the result, and compares it. */
+export function finish(
+  existing: FileMap,
+  result: FileMap,
+  after: ResolvedProject,
+  newFiles: GeneratedFile[],
+  platform: Platform,
+  restored = new Set<string>(),
+) {
   const passwords = createPasswords(after, result, platform);
   for (const [path, content] of passwords) result.set(path, content);
   result.set(LOCK_FILE, writeLock(createLock(after, newFiles, platform)));
@@ -150,15 +189,9 @@ export function changeProject(
   return {
     // The lock has the platform commit, which also changes for other reasons.
     id: hash(JSON.stringify(files.filter(f => f.path !== LOCK_FILE))),
-    summary,
     files,
-    byHand,
     problems: checkProject(result, platform),
-    memory: {
-      before: memoryOf(before, oldFiles),
-      after: memoryOf(after, newFiles),
-    },
-    result,
+    memory: { before: 0, after: memoryOf(after, newFiles) },
   };
 }
 
@@ -265,7 +298,7 @@ function compareFiles(before: FileMap, after: FileMap): ChangedFile[] {
     });
 }
 
-function diff(path: string, before: string, after: string) {
+export function diff(path: string, before: string, after: string) {
   const patch = createTwoFilesPatch(path, path, before, after);
   // Without the header, which only repeats the name.
   return patch.slice(patch.indexOf('@@'));

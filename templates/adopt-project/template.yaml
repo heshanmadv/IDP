@@ -1,0 +1,81 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+# https://backstage.io/docs/features/software-templates/writing-templates
+kind: Template
+metadata:
+  name: adopt-project
+  title: Add existing project
+  description: Your Spring Boot project joins the platform. You get a pull request with only the missing files.
+  tags: [recommended, java]
+spec:
+  owner: platform-team
+  type: service
+  presentation:
+    buttonLabels:
+      createButtonText: Open pull request
+
+  parameters:
+    - title: Repository
+      required: [repository, owner]
+      properties:
+        repository:
+          title: Repository
+          type: string
+          description: Name or address on GitHub. It must be in the organization Adaptive-idp, and you need write access.
+          minLength: 2
+          ui:autofocus: true
+        owner:
+          title: Team
+          type: string
+          description: You must be a member of this team
+          ui:field: OwnerPicker
+          ui:options:
+            allowArbitraryValues: false
+            catalogFilter: { kind: Group, spec.type: team }
+        system:
+          title: System (optional)
+          type: string
+          description: The larger product that this project belongs to
+          ui:field: EntityPicker
+          ui:options:
+            allowArbitraryValues: false
+            catalogFilter: { kind: System }
+    # Filled from the repository: portal/packages/app/src/modules/goldenPath/ExistingProjectField.tsx
+    - title: Needs
+      required: [adoption]
+      properties:
+        adoption:
+          title: Needs
+          type: object
+          ui:field: ExistingProject
+          ui:backstage:
+            review:
+              explode: false
+    - title: Preview
+      required: [preview]
+      properties:
+        preview:
+          title: Preview
+          type: string
+          ui:field: AdoptionPreview
+          ui:backstage:
+            review:
+              show: false
+
+  steps:
+    - id: adopt
+      name: Open the pull request
+      action: idp:adopt-project
+      input:
+        adoption: ${{ parameters.adoption }}
+        preview: ${{ parameters.preview }}
+
+  output:
+    links:
+      - title: Pull request
+        url: ${{ steps['adopt'].output.url }}
+    text:
+      - title: Next step
+        content: |
+          ${{ steps['adopt'].output.todo }}
+
+          When the build of the pull request is green, merge it. The platform then checks the project and deploys it.

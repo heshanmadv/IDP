@@ -283,6 +283,40 @@ options: { registry: ghcr, monitoring: full, database: postgres }
 - A new password file does not change the password inside an existing database.
 - A new cluster has a new key: get the certificate again, delete the password files and run `idp.sh secrets`.
 
+## Add an existing project (A4)
+An older Spring Boot project joins with a pull request that has **only the missing files**. The platform never changes
+the code, and never replaces a file that is there already.
+
+**Before:** the repository must be in the organization, with the branch `main` and a name in lowercase letters, digits and
+dashes. You need write access to it on GitHub. It must build with Maven.
+
+1. **Portal:** *Create* -> **Add existing project**. Type the name or address of the repository, and choose the team.
+2. **Portal:** *Needs* shows what was found (Java and Spring Boot version, applications, own Dockerfiles, builds and
+   Kubernetes files) and suggests a golden path. Correct it: golden path, options, names of the services.
+3. **Portal:** *Preview* shows what you must add to `pom.xml`, and every new file. Then *Review* -> **Open pull request**.
+4. **GitHub:** add the missing lines to the branch of the pull request. Until then its build fails, and says why.
+5. **GitHub:** when `idp-build` is green, merge it. From now on it is like every other project: approval, deployment,
+   monitoring, and *Change project*.
+
+| New file | Purpose |
+|---|---|
+| `idp.yaml` | The part `existingCode` says where the code of each service is |
+| `services/<name>/Dockerfile` | Builds your code with your tests, and checks that it has health checks and metrics |
+| `services/<name>/idp.properties` | Port, health and metrics settings. They win over the ones in the application |
+| `deploy/`, `score/`, `idp-build.yaml` | The same as in a new project |
+
+- **Who may do it:** a member of the team who may also write to the repository. GitHub decides the second part, because
+  the portal itself can read every repository of the organization.
+- **Java:** older code is built and started with the company's Java version. Spring Boot must be 2.7 or newer.
+- **Database:** a new PostgreSQL database is empty. For your own database, set `SPRING_DATASOURCE_URL` in `variables` of
+  `score/<name>.yaml`. Never put a password there.
+- **Another service later:** add its code, then its name in `services` and `existingCode` of `idp.yaml` and a file in `score/`.
+- **Not possible yet:** Gradle, other languages, and Consul.
+
+### How it works
+The module `spring-boot-existing` has `replaces: spring-boot`. When `idp.yaml` has `existingCode`, the engine uses it in
+place of the module that creates code. All other modules stay the same. For another language, add a module like that.
+
 ## Node.js microservices (A3)
 The golden path `nodejs-microservices-kubernetes` creates one [Fastify](https://fastify.dev) application per service.
 Choose *Node.js with Fastify* in the form *New project*. Everything around the code is the same as for Java: build with
@@ -516,6 +550,10 @@ The form *Change project* does the same. By hand, you can also remove a service 
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | Form: *is not a member of* | the team of the user in `catalog/org/users.yaml` |
 | Node.js build: *npm ci* says that the files *are not in sync* | run `npm install` in the folder of the service, and commit `package-lock.json` too |
+| *Add existing project*: *There is no repository ... that you may write to* | the name is wrong, or your GitHub user has no write access |
+| Build of an existing project: *... is missing* | add the lines from the text of the pull request to `pom.xml` |
+| Build of an existing project: *Scan the image* fails | an old library has a critical problem: update Spring Boot first |
+| Build of an existing project: tests need a database | use a database in memory (H2) for tests, or Testcontainers with `disabledWithoutDocker` |
 | Form: *Create the GitHub repository* fails | the name already exists in the organization, or `GITHUB_TOKEN` of the portal has expired |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | Change project: *already has an open change* | merge or close that pull request first |

@@ -24,6 +24,7 @@
       "type": "array",
       "items": { "enum": ["jfrog"] }
     },
+    "replaces": { "description": "This module is used in place of the other one for a project that brings its own code.", "type": "string" },
     "requires": { "type": "array", "items": { "type": "string" } },
     "conflicts": { "type": "array", "items": { "type": "string" } },
     "provides": { "description": "Items that company standards can require.", "type": "array", "items": { "type": "string" } },

@@ -1,0 +1,6 @@
+# Generated and protected by the IDP. Change "monitoring" in idp.yaml to get more or less.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - metrics.yaml
+  - alerts.yaml

@@ -10,6 +10,12 @@ import express from 'express';
 import Router from 'express-promise-router';
 import { Approval, approvalKey, runApprovalGate } from './approvalGate';
 import {
+  adoptionSchema,
+  existingSchema,
+  inspectExisting,
+  prepareAdoption,
+} from './adoptProject';
+import {
   asInputError,
   changeSchema,
   getProject,
@@ -30,6 +36,8 @@ import type { z } from 'zod/v3';
  * POST /preview shows the golden path of a new project before it is created.
  * GET /projects lists the projects that the user may change, GET /projects/<name>
  * shows the choices of one, and POST /changes/preview shows what a change does.
+ * POST /existing/inspect and /existing/preview do the same for a repository that
+ * is not on the platform yet.
  * GET /approvals/<project> shows why its newest commit is deployed, or not.
  */
 export function createRouter(
@@ -73,6 +81,24 @@ export function createRouter(
     res.json(
       previewOf(
         await prepareChange(change, credentials, options).catch(asInputError),
+      ),
+    );
+  });
+  router.post('/existing/inspect', async (req, res) => {
+    const credentials = await user(req);
+    const existing = parseBody(existingSchema, req.body);
+    res.json(
+      await inspectExisting(existing, credentials, options).catch(asInputError),
+    );
+  });
+  router.post('/existing/preview', async (req, res) => {
+    const credentials = await user(req);
+    const adoption = parseBody(adoptionSchema, req.body);
+    res.json(
+      previewOf(
+        await prepareAdoption(adoption, credentials, options).catch(
+          asInputError,
+        ),
       ),
     );
   });

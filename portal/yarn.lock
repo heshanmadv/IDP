@@ -5175,6 +5175,7 @@ __metadata:
     "@types/nunjucks": "npm:^3.2.6"
     ajv: "npm:^8.17.1"
     diff: "npm:^8.0.2"
+    fast-xml-parser: "npm:^5.12.1"
     nunjucks: "npm:^3.2.4"
     yaml: "npm:^2.8.1"
   bin:
@@ -17219,7 +17220,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fast-xml-parser@npm:^5.3.4, fast-xml-parser@npm:^5.5.1, fast-xml-parser@npm:^5.5.9":
+"fast-xml-parser@npm:^5.12.1, fast-xml-parser@npm:^5.3.4, fast-xml-parser@npm:^5.5.1, fast-xml-parser@npm:^5.5.9":
   version: 5.12.1
   resolution: "fast-xml-parser@npm:5.12.1"
   dependencies:

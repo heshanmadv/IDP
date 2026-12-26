@@ -1,0 +1,13 @@
+# Only for the Dockerfile next to it, in place of the .dockerignore in the root folder.
+.git
+.github
+**/target
+# Only the platform reads these, so the checks of your build should not see them.
+deploy/k8s
+deploy/vm
+docs/index.md
+score
+catalog-info.yaml
+idp.lock
+idp.yaml
+mkdocs.yml

@@ -22,6 +22,7 @@ import {
   NewProjectOptions,
   prepareProject,
 } from './newProject';
+import { adoptProjectAction } from './adoptProject';
 import { changeProjectAction } from './changeProject';
 import { ProjectRegistry } from './projectRegistry';
 
@@ -114,6 +115,7 @@ export default createBackendModule({
           createProjectAction({ platformUrl, reader, userInfo }),
           registerProjectAction({ registry, userInfo }),
           changeProjectAction({ platformUrl, reader, registry, userInfo }),
+          adoptProjectAction({ platformUrl, reader, registry, userInfo }),
         );
       },
     });

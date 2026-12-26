@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: old-shop-app
+  description: "The old-shop project"
+  annotations:
+    github.com/project-slug: Adaptive-idp/old-shop
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-id: old-shop-app
+    idp.io/golden-path: java-microservices-kubernetes@1.2.0
+  tags: [java, microservices]
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-orders

@@ -12,6 +12,10 @@ const WORKFLOW = '.github/workflows/idp-build.yaml';
 /** A change to these files needs no new image: "paths-ignore" of the build. */
 const NOT_IN_IMAGE = /^(deploy|docs)\/|\.md$/;
 
+/** Not the other files: an older project can have very many, or large ones. */
+const CHECKED =
+  /^(idp\.(yaml|lock)|(score|deploy|\.github\/workflows)\/.*\.(ya?ml|env)|services\/[^/]+\/src\/test\/resources\/idp-[^/]+\.properties)$/;
+
 /** One file in the registry repository. Argo CD or the VM deploys what it says. */
 export interface RegistryEntry {
   name: string;
@@ -152,11 +156,7 @@ export function selectFiles<T extends { path: string; mode: string }>(
       .filter(e => e.path.startsWith('deploy/') && !e.mode.startsWith('100'))
       .map(e => `${e.path}: must be a normal file, not a link`),
   );
-  return entries.filter(
-    e =>
-      e.mode.startsWith('100') &&
-      /\.(ya?ml|lock|properties|xml|env)$/.test(e.path),
-  );
+  return entries.filter(e => e.mode.startsWith('100') && CHECKED.test(e.path));
 }
 
 export function readEntry(text: string | undefined): RegistryEntry | undefined {

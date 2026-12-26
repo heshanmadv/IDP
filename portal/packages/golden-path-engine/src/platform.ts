@@ -45,9 +45,9 @@ export function loadPlatform(files: FileMap, commit: string): Platform {
   const slots = new Set(allModules.flatMap(m => Object.keys(m.slots ?? {})));
   for (const m of allModules) {
     const where = `modules/${m.metadata.name}/module.yaml`;
-    for (const other of [...(m.requires ?? [])]) {
-      if (!modules.has(other)) {
-        problems.push(`${where}: requires unknown module "${other}"`);
+    for (const other of [...(m.requires ?? []), m.replaces]) {
+      if (other && !modules.has(other)) {
+        problems.push(`${where}: names unknown module "${other}"`);
       }
     }
     for (const slot of Object.keys(m.contributes ?? {})) {

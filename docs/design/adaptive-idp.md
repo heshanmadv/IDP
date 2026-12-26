@@ -169,7 +169,7 @@ IDP/
     golden-paths/                    one file per golden path
     modules/<name>/module.yaml       plus templates/
     standards/company.yaml
-    examples/                        orders, payments, billing, help-desk + expected files
+    examples/                        orders, payments, billing, help-desk, old-shop + expected files
   portal/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
     packages/backend/src/goldenPathPlugin.ts NEW: preview API, approval results
@@ -540,16 +540,30 @@ The team check must happen in the backend action, not only in the form, because 
 
 Not part of step 6: a database, Consul or a VM for Node.js. They come when a team needs them.
 
-## 12. A4: existing projects
+## 12. A4: existing projects ✅
 
-1. The form takes a repository address.
-2. The engine looks for `pom.xml`, Dockerfile, workflows and Compose or Kubernetes files.
-3. It suggests an `idp.yaml` and a golden path. The developer corrects it.
-4. It opens a pull request with **only missing files**. Existing files are never replaced; differences are listed in the pull request text.
+1. The form takes the repository. The user must be a member of the team, and must have write access to it on GitHub.
+2. The engine looks for `pom.xml`, `@SpringBootApplication`, Dockerfiles, builds, Compose and Kubernetes files.
+3. It suggests a golden path and the names of the services. The developer corrects it.
+4. The portal registers the project, and opens a pull request with **only missing files**. Existing files are never replaced;
+   differences and missing libraries are listed in the pull request text.
 
-The pull request part comes from A3, step 5.
+| Decision | Reason |
+|---|---|
+| `existingCode` in `idp.yaml` says where the code is | No code has to move, and every later change still starts from `idp.yaml` |
+| Module `spring-boot-existing` takes the place of `spring-boot` | The other modules do not need to know that a project is older |
+| Settings are in a file next to the application, not inside it | The platform works without a change of the code |
+| The team adds missing libraries itself, and the build checks them | The platform would have to edit `pom.xml` |
+| Registered before the pull request, without an approved commit | Nothing is deployed before its first approval |
+| The approval gate reads only the files that it checks | An older repository can have thousands of files, or very large ones |
 
-Code: `golden-path-engine/src/adopt.ts`, action `idp:adopt`, template `templates/adopt-project`.
+| Code | Purpose |
+|---|---|
+| `golden-path-engine/src/maven.ts` | Finds the applications, also in a build with several modules |
+| `golden-path-engine/src/adopt.ts` | Suggestion, missing files and advice |
+| `adoptProject.ts` in the backend | `POST /existing/inspect`, `POST /existing/preview`, action `idp:adopt-project` |
+| `ExistingProjectField.tsx`, `templates/adopt-project` | The form |
+| `platform/examples/old-shop` | An older project (Java 11, Spring Boot 2.7), built and started on GitHub at each change |
 
 **Done when:** a pull request is open on a copy of a real older Java project, and its build passes.
 

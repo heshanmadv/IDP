@@ -1,4 +1,4 @@
-import { Progress } from '@backstage/core-components';
+import { CodeSnippet, Progress } from '@backstage/core-components';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import { createFormField } from '@backstage/plugin-scaffolder-react/alpha';
 import MuiLink from '@material-ui/core/Link';
@@ -22,6 +22,7 @@ const REASONS = {
   edited: 'your team edited it. Click to see what to add by hand',
   deleted: 'your team deleted it. Click to see what is new',
   'not-needed': 'not needed any more. Remove it by hand',
+  existing: 'yours stays. Click to see what the platform would change',
 };
 
 const useStyles = makeStyles((theme: Theme) => ({
@@ -37,26 +38,28 @@ const useStyles = makeStyles((theme: Theme) => ({
 }));
 
 /**
- * Page 3 of "Change project": every file that the pull request changes. Its
- * value stands for this result, so the pull request cannot have another one.
+ * The last page of "Change project" and "Add existing project": every file that
+ * the pull request changes. Its value stands for this result, so the pull request
+ * cannot have another one.
  */
-export const ChangePreviewField = ({
-  formContext,
+const PullRequestPreview = ({
+  path,
+  body,
   onChange,
-}: FieldExtensionComponentProps<string>) => {
+}: {
+  path: string;
+  body: string;
+  onChange: (id: string | undefined) => void;
+}) => {
   const classes = useStyles();
   const ask = useBackend();
   const [open, setOpen] = useState<OpenFile>();
-  const body = JSON.stringify(formContext?.formData?.changes ?? {});
   const {
     value: preview,
     loading,
     error,
     retry,
-  } = useAsyncRetry(
-    () => ask<ChangePreview>('/changes/preview', body),
-    [ask, body],
-  );
+  } = useAsyncRetry(() => ask<ChangePreview>(path, body), [ask, path, body]);
 
   // Without a value, the form does not continue to the next page.
   useEffect(() => {
@@ -76,7 +79,7 @@ export const ChangePreviewField = ({
     );
   }
 
-  const { summary, files, byHand, problems, memory } = preview;
+  const { summary, files, byHand, problems, memory, todo, notes } = preview;
   const fileLink = (file: OpenFile) => (
     <MuiLink
       component="button"
@@ -96,10 +99,34 @@ export const ChangePreviewField = ({
         ))}
         {memory.before !== memory.after && (
           <li>
-            memory: up to {size(memory.after)}, before {size(memory.before)}
+            memory: up to {size(memory.after)}
+            {memory.before > 0 && `, before ${size(memory.before)}`}
           </li>
         )}
       </ul>
+
+      {Boolean(todo?.length) && (
+        <section className={classes.section} aria-label="Before you merge">
+          <Typography variant="subtitle2">
+            Before you merge the pull request, add this to it:
+          </Typography>
+          <ul className={classes.list}>
+            {todo!.map(({ title, file, snippet }) => (
+              <li key={title}>
+                {title}
+                {file && ` (${file})`}
+                {snippet && (
+                  <CodeSnippet
+                    text={snippet}
+                    language="xml"
+                    customStyle={{ background: 'transparent', margin: 0 }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {problems.length > 0 && (
         <section className={classes.section} role="alert">
@@ -148,6 +175,17 @@ export const ChangePreviewField = ({
         );
       })}
 
+      {Boolean(notes?.length) && (
+        <section className={classes.section}>
+          <Typography variant="subtitle2">Good to know</Typography>
+          <ul className={classes.list}>
+            {notes!.map(note => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Typography className={classes.section} color="textSecondary">
         The portal opens a pull request. Nothing is deployed before your team
         merges it.
@@ -161,7 +199,34 @@ export const ChangePreviewField = ({
   );
 };
 
+export const ChangePreviewField = ({
+  formContext,
+  onChange,
+}: FieldExtensionComponentProps<string>) => (
+  <PullRequestPreview
+    path="/changes/preview"
+    body={JSON.stringify(formContext?.formData?.changes ?? {})}
+    onChange={onChange}
+  />
+);
+
+export const AdoptionPreviewField = ({
+  formContext,
+  onChange,
+}: FieldExtensionComponentProps<string>) => (
+  <PullRequestPreview
+    path="/existing/preview"
+    body={JSON.stringify(formContext?.formData?.adoption ?? {})}
+    onChange={onChange}
+  />
+);
+
 export const changePreviewFormField = createFormField({
   name: 'ChangePreview',
   component: ChangePreviewField,
+});
+
+export const adoptionPreviewFormField = createFormField({
+  name: 'AdoptionPreview',
+  component: AdoptionPreviewField,
 });

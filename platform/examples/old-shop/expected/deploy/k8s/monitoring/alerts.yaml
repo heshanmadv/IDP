@@ -1,0 +1,20 @@
+# Generated and protected by the IDP. Put your own alerts in deploy/k8s/extra.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: old-shop
+  labels:
+    app.kubernetes.io/part-of: old-shop
+    app.kubernetes.io/managed-by: idp
+spec:
+  groups:
+    - name: team-orders/old-shop/basic
+      rules:
+        - alert: ServiceDown
+          expr: >-
+            kube_deployment_status_replicas_available{namespace="team-orders",deployment="old-shop-app"} == 0
+            or absent(kube_deployment_status_replicas_available{namespace="team-orders",deployment="old-shop-app"})
+          for: 3m # a new Java service may need this long to start
+          labels: { severity: critical, team: team-orders, project: old-shop, service: app }
+          annotations:
+            summary: old-shop-app has no available pod.

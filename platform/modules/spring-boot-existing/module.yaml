@@ -1,0 +1,41 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: spring-boot-existing
+  version: 1.0.0
+  description: Builds and runs your own Spring Boot code. The platform does not change it.
+# Used in place of that module when idp.yaml has "existingCode".
+replaces: spring-boot
+# It adds Java code, and this module never does.
+conflicts: [consul]
+values:
+  runtime.title: Java
+  runtime.liveness: /actuator/health/liveness
+  runtime.readiness: /actuator/health/readiness
+  runtime.metrics: /actuator/prometheus
+  runtime.internalPaths: /actuator.*
+  runtime.startupNote: 'Java starts slowly on a small CPU limit: allow up to 3 minutes.'
+  runtime.startupTries: '36'
+  runtime.heap: jvm_memory_used_bytes
+  # Goes into a JSON file.
+  runtime.heapFilter: ',area=\"heap\"'
+  runtime.memoryRequest: 256Mi
+  runtime.memoryLimit: 512Mi
+  readme.test: mvn verify
+  readme.teamFiles: 'Your code, `pom.xml`'
+  readme.sharedFiles: '`services/*/Dockerfile`, `services/*/idp.properties`'
+slots:
+  maven.dependencies: list # what the code must bring: { groupId, artifactId, scope? }
+  spring.properties: map
+  spring.endpoints: list # addresses below /actuator that may be called
+contributes:
+  maven.dependencies:
+    - { groupId: org.springframework.boot, artifactId: spring-boot-starter-actuator }
+  spring.properties:
+    server.shutdown: graceful
+    management.endpoint.health.probes.enabled: 'true'
+  spring.endpoints: [health]
+files:
+  - { template: Dockerfile, path: 'services/<< service.name >>/Dockerfile', forEach: service }
+  - { template: dockerignore, path: 'services/<< service.name >>/Dockerfile.dockerignore', forEach: service }
+  - { template: idp.properties, path: 'services/<< service.name >>/idp.properties', forEach: service }

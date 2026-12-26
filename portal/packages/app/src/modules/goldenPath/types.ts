@@ -57,7 +57,36 @@ export interface Change {
   port?: number;
 }
 
-/** The answer of POST /api/golden-path/changes/preview. */
+/** The answer of POST /api/golden-path/existing/inspect. */
+export interface FoundProject {
+  javaVersion?: number;
+  springBoot?: string;
+  services: { path: string; name: string; database: boolean; port: number }[];
+  existing: { title: string; note: string; paths: string[] }[];
+  /** The suggested one first. */
+  goldenPaths: {
+    id: string;
+    title: string;
+    description: string;
+    fits: Offer['fits'];
+    options: { name: string; value: string; allowed: string[] }[];
+    canAddDatabases: boolean;
+  }[];
+}
+
+/** How an existing project joins the platform. */
+export interface Adoption {
+  repository: string;
+  owner: string;
+  system?: string;
+  goldenPath: string;
+  options: Record<string, string>;
+  services: { path: string; name: string; database?: boolean }[];
+  /** Only for a VM. */
+  port?: number;
+}
+
+/** The answer of POST /api/golden-path/changes/preview and /existing/preview. */
 export interface ChangePreview {
   id: string;
   summary: string[];
@@ -69,9 +98,12 @@ export interface ChangePreview {
   }[];
   byHand: {
     path: string;
-    reason: 'edited' | 'deleted' | 'not-needed';
+    reason: 'edited' | 'deleted' | 'not-needed' | 'existing';
     diff?: string;
   }[];
+  /** Only for a project that joins the platform. */
+  todo?: { title: string; file?: string; snippet?: string }[];
+  notes?: string[];
   problems: string[];
   memory: { before: number; after: number };
 }

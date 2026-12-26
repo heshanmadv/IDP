@@ -47,3 +47,5 @@ files:
   - { template: Application.java, path: 'services/<< service.name >>/src/main/java/<< service.javaPackage | replace(".", "/") >>/Application.java', forEach: service, mode: once }
   - { template: HelloController.java, path: 'services/<< service.name >>/src/main/java/<< service.javaPackage | replace(".", "/") >>/HelloController.java', forEach: service, mode: once }
   - { template: ApplicationTest.java, path: 'services/<< service.name >>/src/test/java/<< service.javaPackage | replace(".", "/") >>/ApplicationTest.java', forEach: service, mode: once }
+  # Also tells the parent pom.xml that this service needs the database libraries.
+  - { template: idp-test-database.properties, path: 'services/<< service.name >>/src/test/resources/idp-test-database.properties', forEach: database, mode: protected }

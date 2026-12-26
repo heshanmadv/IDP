@@ -21,7 +21,16 @@ export interface Project {
   options?: Record<string, string>;
   settings?: Record<string, string | number>;
   services: string[];
+  /** Only when the team brought its own code: where it is, for each service. */
+  existingCode?: Record<string, CodeLocation>;
   environments: string[];
+}
+
+export interface CodeLocation {
+  /** Where the build starts. */
+  folder: string;
+  /** The folder of this service, when the build has several modules. */
+  module?: string;
 }
 
 export interface ScoreWorkload {
@@ -59,6 +68,8 @@ export interface Module {
   appliesWhen?: Record<string, string[]>;
   /** Optional parts of the company standards that must be filled in. */
   needs?: 'jfrog'[];
+  /** Used in place of this module for a project that brings its own code. */
+  replaces?: string;
   requires?: string[];
   conflicts?: string[];
   provides?: string[];
@@ -115,6 +126,8 @@ export interface ResolvedService {
   /** Commit that the image was built from, or "not-built-yet". */
   version: string;
   variables: { name: string; value: string }[];
+  /** Only for code that the platform did not create. */
+  code?: CodeLocation & { path: string };
   /** True when the Score file asks for a database. */
   database: boolean;
   resources: {

@@ -12,6 +12,7 @@ import {
   CurrentProject,
 } from '@internal/golden-path-engine';
 import { z } from 'zod/v3';
+import { checkJoined } from './adoptProject';
 import { checkTeam, readFiles, readPlatform } from './newProject';
 import { PLATFORM_ADMIN_GROUP } from './permissionPolicy';
 import { ProjectRegistry } from './projectRegistry';
@@ -89,6 +90,7 @@ export async function getProject(
   options: ChangeProjectOptions,
 ): Promise<CurrentProject> {
   const { files, platform } = await readProject(name, credentials, options);
+  checkJoined(files, name);
   return currentProject(files, platform);
 }
 
@@ -169,17 +171,22 @@ const REASONS = {
   deleted: 'your team deleted it. The platform would change it like this:',
   'not-needed':
     'not needed any more, but your team edited it. Remove it by hand.',
+  existing:
+    'it was here before, so it stays. The platform would have made it like this:',
 };
 /** GitHub refuses a longer text. */
 const MAX_TEXT = 60_000;
 
 /** The text of the pull request. */
 export function describe(
-  result: Pick<ChangeResult, 'summary' | 'files' | 'byHand' | 'problems'>,
+  result: Pick<
+    ChangeResult,
+    'summary' | 'files' | 'byHand' | 'problems' | 'todo' | 'notes'
+  >,
   user: string,
   withDiffs = true,
 ): string {
-  const { summary, files, byHand, problems } = result;
+  const { summary, files, byHand, problems, todo = [], notes = [] } = result;
   const count = (action: string) =>
     files.filter(file => file.action === action).length;
   const restored = files.filter(file => file.action === 'restore');
@@ -190,6 +197,13 @@ export function describe(
       'remove',
     )} removed. Requested in the portal by \`${user}\`.`,
   ];
+  if (todo.length) {
+    lines.push('', '### Before you merge', 'Add this to the pull request:');
+    for (const { title: task, file, snippet } of todo) {
+      lines.push(`- [ ] ${task}${file ? ` (\`${file}\`)` : ''}`);
+      if (snippet) lines.push('', '```xml', snippet, '```', '');
+    }
+  }
   if (problems.length) {
     lines.push(
       '',
@@ -214,6 +228,9 @@ export function describe(
         lines.push('', '````diff', diff.trimEnd(), '````', '');
     }
   }
+  if (notes.length) {
+    lines.push('', '### Good to know', ...notes.map(note => `- ${note}`));
+  }
   lines.push(
     '',
     '### Next',
@@ -226,9 +243,10 @@ export function describe(
 }
 
 /** The answer for the preview page. */
-export function previewOf(prepared: Awaited<ReturnType<typeof prepareChange>>) {
-  const { id, summary, files, byHand, problems, memory } = prepared;
-  return { id, summary, files, byHand, problems, memory };
+export function previewOf(prepared: ChangeResult): ChangeResult {
+  const { id, summary, files, byHand, problems, memory, todo, notes } =
+    prepared;
+  return { id, summary, files, byHand, problems, memory, todo, notes };
 }
 
 /** For the preview page: wrong input is an answer, not an error of the portal. */

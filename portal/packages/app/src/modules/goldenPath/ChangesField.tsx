@@ -10,6 +10,7 @@ import TextField from '@material-ui/core/TextField';
 import Typography from '@material-ui/core/Typography';
 import { useEffect } from 'react';
 import useAsyncRetry from 'react-use/esm/useAsyncRetry';
+import { capital, LABELS, NAME } from './labels';
 import { Problem } from './Problem';
 import { Change, CurrentProject } from './types';
 import { useBackend } from './useBackend';
@@ -27,21 +28,6 @@ const useStyles = makeStyles((theme: Theme) => ({
 }));
 
 const MAX_NEW_SERVICES = 5;
-const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-
-/** "discovery" -> "Service discovery" */
-const LABELS: Record<string, string> = {
-  registry: 'Image registry',
-  discovery: 'Service discovery',
-  monitoring: 'Monitoring',
-};
-const VALUES: Record<string, string> = {
-  ghcr: 'GitHub (GHCR)',
-  jfrog: 'JFrog Artifactory',
-};
-const capital = (text: string) =>
-  VALUES[text] ?? text[0].toUpperCase() + text.slice(1);
-
 function helpOf(chosen: string | undefined, now: string, allowed: string[]) {
   if (allowed.length === 1) return 'The only choice in your company';
   return chosen ? `Now: ${capital(now)}` : 'As it is now';

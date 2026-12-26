@@ -1,3 +1,4 @@
+import { posix } from 'path';
 import { IdpError, throwIfAny } from './errors';
 import { selectModules } from './modules';
 import { parseChecked } from './schema';
@@ -70,6 +71,19 @@ export function resolveProject(
     problems.push('idp.yaml: a monolith has exactly one service');
   }
 
+  for (const name of project.services) {
+    if (project.existingCode && !project.existingCode[name]) {
+      problems.push(
+        `idp.yaml: existingCode does not say where the code of "${name}" is`,
+      );
+    }
+  }
+  for (const name of Object.keys(project.existingCode ?? {})) {
+    if (!project.services.includes(name)) {
+      problems.push(`idp.yaml: existingCode has an unknown service "${name}"`);
+    }
+  }
+
   // ---- options: project choice, then golden path default
   const options: Record<string, string> = {};
   for (const [name, { default: value, allowed }] of Object.entries(
@@ -121,7 +135,12 @@ export function resolveProject(
   throwIfAny(problems);
 
   // ---- modules, and the values that they set
-  const modules = selectModules(goldenPath, options, platform);
+  const modules = selectModules(
+    goldenPath,
+    options,
+    platform,
+    Boolean(project.existingCode),
+  );
   const base = {
     project: { ...project.metadata, description: describe(project) },
     requirements: project.requirements,
@@ -145,7 +164,15 @@ export function resolveProject(
   const services: ResolvedService[] = [];
   for (const name of project.services) {
     try {
-      services.push(resolveService(name, files, platform, base, values));
+      const service = resolveService(name, files, platform, base, values, {
+        ownCode: Boolean(project.existingCode),
+      });
+      const code = project.existingCode?.[name];
+      if (code) {
+        const { folder, module = '' } = code;
+        service.code = { ...code, path: posix.join(folder, module) };
+      }
+      services.push(service);
     } catch (error) {
       if (!(error instanceof IdpError)) throw error;
       problems.push(...error.problems);
@@ -208,79 +235,80 @@ function resolveService(
     settings: Record<string, string | number>;
   },
   values: Record<string, string>,
+  { ownCode }: { ownCode: boolean },
 ): ResolvedService {
-  const path = `score/${name}.yaml`;
-  const score = parseChecked<ScoreWorkload>(files, path, platform.scoreSchema);
+  const file = `score/${name}.yaml`;
+  const score = parseChecked<ScoreWorkload>(files, file, platform.scoreSchema);
   const problems: string[] = [];
 
   if (score.metadata.name !== name) {
-    problems.push(`${path}: metadata.name must be "${name}"`);
+    problems.push(`${file}: metadata.name must be "${name}"`);
   }
   const fullName = `${base.project.name}-${name}`;
   if (fullName.length > MAX_NAME) {
     problems.push(
-      `${path}: "${fullName}" is ${fullName.length} characters, Kubernetes allows ${MAX_NAME}`,
+      `${file}: "${fullName}" is ${fullName.length} characters, Kubernetes allows ${MAX_NAME}`,
     );
   }
   const packages = [base.project.name, name].map(n => n.replace(/-/g, ''));
   const reserved =
-    base.requirements.language === 'java'
+    base.requirements.language === 'java' && !ownCode
       ? packages.filter(p => JAVA_WORDS.has(p))
       : [];
   for (const word of reserved) {
-    problems.push(`${path}: "${word}" is a reserved word in Java`);
+    problems.push(`${file}: "${word}" is a reserved word in Java`);
   }
 
   // Parts of Score that we do not support yet are refused, never ignored.
   const ports = Object.values(score.service?.ports ?? {});
-  if (ports.length !== 1) problems.push(`${path}: exactly one port is needed`);
+  if (ports.length !== 1) problems.push(`${file}: exactly one port is needed`);
   const containers = Object.values(score.containers);
   if (containers.length !== 1) {
-    problems.push(`${path}: exactly one container is supported`);
+    problems.push(`${file}: exactly one container is supported`);
   }
   const resources = Object.entries(score.resources ?? {});
   for (const [key, { type, ...rest }] of resources) {
     const more = Object.keys(rest);
     if (type !== 'postgres') {
       problems.push(
-        `${path}: resource "${key}" of type "${type}" is not supported yet, only postgres`,
+        `${file}: resource "${key}" of type "${type}" is not supported yet, only postgres`,
       );
     } else if (more.length) {
       problems.push(
-        `${path}: "${more[0]}" of resource "${key}" is not supported yet`,
+        `${file}: "${more[0]}" of resource "${key}" is not supported yet`,
       );
     } else if (base.options.database === undefined) {
       problems.push(
-        `${path}: asks for a database, but this golden path does not offer one`,
+        `${file}: asks for a database, but this golden path does not offer one`,
       );
     } else if (base.options.database !== 'postgres') {
       problems.push(
-        `${path}: asks for a database. Set "database: postgres" in the options of idp.yaml`,
+        `${file}: asks for a database. Set "database: postgres" in the options of idp.yaml`,
       );
     }
   }
   if (resources.length > 1) {
-    problems.push(`${path}: only one database per service is supported`);
+    problems.push(`${file}: only one database per service is supported`);
   }
   if (resources.length && `${fullName}-db`.length > MAX_DATABASE_NAME) {
     problems.push(
-      `${path}: "${fullName}-db" is too long for a database, at most ${MAX_DATABASE_NAME} characters`,
+      `${file}: "${fullName}-db" is too long for a database, at most ${MAX_DATABASE_NAME} characters`,
     );
   }
   const container = containers[0];
   for (const key of Object.keys(container)) {
     if (!['image', 'variables', 'resources'].includes(key)) {
-      problems.push(`${path}: "${key}" of a container is not supported yet`);
+      problems.push(`${file}: "${key}" of a container is not supported yet`);
     }
   }
   if (container.image !== '.') {
-    problems.push(`${path}: image must be "." because the platform builds it`);
+    problems.push(`${file}: image must be "." because the platform builds it`);
   }
   for (const [key, value] of Object.entries(container.variables ?? {})) {
     // eslint-disable-next-line no-template-curly-in-string
     if (value.includes('${')) {
       problems.push(
-        `${path}: placeholders in variable ${key} are not supported yet`,
+        `${file}: placeholders in variable ${key} are not supported yet`,
       );
     }
   }

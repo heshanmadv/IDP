@@ -2,7 +2,7 @@ import { createFrontendModule } from '@backstage/frontend-plugin-api';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import { FormFieldBlueprint } from '@backstage/plugin-scaffolder-react/alpha';
 
-// The names after "ui:field" in templates/adaptive-project and templates/change-project
+// The names after "ui:field" in the forms of the folder templates
 const formFields = [
   FormFieldBlueprint.make({
     name: 'golden-path',
@@ -28,6 +28,20 @@ const formFields = [
     params: {
       field: () =>
         import('./ChangePreviewField').then(m => m.changePreviewFormField),
+    },
+  }),
+  FormFieldBlueprint.make({
+    name: 'existing-project',
+    params: {
+      field: () =>
+        import('./ExistingProjectField').then(m => m.existingProjectFormField),
+    },
+  }),
+  FormFieldBlueprint.make({
+    name: 'adoption-preview',
+    params: {
+      field: () =>
+        import('./ChangePreviewField').then(m => m.adoptionPreviewFormField),
     },
   }),
 ];
