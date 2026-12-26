@@ -59,6 +59,7 @@ jobs:
   example:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false # one failed service must not cancel the others
       matrix:
         include:
           - { project: online-orders, service: orders }
@@ -68,7 +69,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Test and build the example service
         working-directory: platform/examples/${{ matrix.project }}/expected
-        run: docker build -t example -f services/${{ matrix.service }}/Dockerfile .
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/build.log"
+          if ! docker build --progress plain -t example -f services/${{ matrix.service }}/Dockerfile . 2>&1 | tee "$log"; then
+            # Shows the reason on the summary page of the run.
+            reason="$(grep 'ERROR' "$log" | head -8 | cut -c1-300 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+            echo "::error title=The image build failed::$reason"
+            exit 1
+          fi
       - name: Scan the image
         # v0.35.0, with Trivy v0.69.3
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
