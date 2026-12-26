@@ -14,7 +14,7 @@ required: [image-scan, health-checks]
 
 # A project may change a setting in idp.yaml. "allowed" limits the choice.
 settings:
-  javaVersion: { default: 21, allowed: [21, 25] }
+  javaVersion: { default: 25, allowed: [21, 25] }
   springBootVersion: { default: 4.2.1, allowed: [4.2.1] }
   # Must fit the Spring Boot version.
   springCloudVersion: { default: 2026.0.1, allowed: [2026.0.1] }
