@@ -9,7 +9,11 @@ configMapGenerator:
   - name: dashboard-idp-portal
     files:
       - dashboards/idp-portal.json
-    options:
-      disableNameSuffixHash: true
-      labels:
-        grafana_dashboard: '1'
+  # The alert messages link to it, with the team and service of the alert.
+  - name: dashboard-idp-service
+    files:
+      - dashboards/idp-service.json
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: '1'

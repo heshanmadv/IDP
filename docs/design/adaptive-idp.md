@@ -606,6 +606,16 @@ Page 3  Review        Open pull requests
 
 ## 14. A6: complete observability and security
 
+One step at a time. The memory of the cluster is checked before each step that adds a program.
+
+| Step | Work |
+|---|---|
+| 1 ✅ | Alert messages in Discord, each with a link to one dashboard that every service has |
+| 2 | Loki: the logs of the service on that dashboard, and an alert when the approval gate stops |
+| 3 | Metrics and alerts for projects on a VM |
+| 4 | Kyverno in report-only mode |
+| 5 | Tempo, only if memory allows |
+
 | Add | Purpose | Memory use |
 |---|---|---|
 | Loki | Search logs by service | Measure before keeping it |

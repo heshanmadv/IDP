@@ -255,7 +255,8 @@ Choose the level in `idp.yaml`, for example `options: { registry: ghcr, monitori
 
 - The files are in `deploy/k8s/monitoring` and are protected. Add your own alerts (`PrometheusRule`) in `deploy/k8s/extra`.
 - To stop teams from choosing `none`, add `monitoring` to `required` in `platform/standards/company.yaml`.
-- Alerts are visible in Prometheus only. Messages by email or chat come in A6.
+- Alerts are sent to Discord, see [phase 13](phase-13-monitoring.md#send-alerts-to-discord-a6). Your own ones need the labels `team`, `project` and `service`.
+- Every service has the Grafana dashboard **Service**, also with `basic`.
 
 ## Database (A2)
 A service asks for a database in its Score file, and `idp.yaml` says which kind:

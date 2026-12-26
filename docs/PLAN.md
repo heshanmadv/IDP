@@ -240,7 +240,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | A3 ✅ | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 ✅ | Existing projects | A pull request is open on a real older project |
 | A5 ✅ | Safe updates | One rule change reaches every affected project, and edited files are kept |
-| A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
+| A6 (step 1 ✅) | Alert messages, logs, VM monitoring, policies, traces | One alert leads to the dashboard and logs of that service |
 
 **Steps of A3**, one at a time ([details](design/adaptive-idp.md#11-a3-use-it-from-the-portal)):
 
@@ -326,11 +326,12 @@ Recommendation: choose the cloud the company or university already uses.
 | 12 | **Existing projects** | An older Java project joins through a pull request | Built |
 | 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Built |
 | 14 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built |
-| 15 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
+| 15 | **Alert messages** | A service goes down → a Discord message links to its dashboard | Built |
+| 16 | **Logs and traces** | From an alert to the logs of that service | Planned (A6) |
 
 ---
 
 ## 8. Next step
 
-Phase 14, milestone A6: logs, traces, cluster policies and alert messages, see the
+Phase 14, milestone A6, step 2: logs of every service on its dashboard, see the
 [design](design/adaptive-idp.md#14-a6-complete-observability-and-security).

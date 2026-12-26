@@ -13,6 +13,8 @@ on:
       - 'scripts/vm/**'
       - 'deploy/argocd/apps/sealed-secrets.yaml'
       - 'deploy/argocd/apps/consul.yaml'
+      - 'deploy/argocd/apps/monitoring.yaml'
+      - 'deploy/k8s/monitoring/**'
       - '.github/workflows/platform-check.yaml'
       - '.github/scripts/**'
   pull_request:
@@ -56,6 +58,38 @@ jobs:
           # The same version as in the cluster.
           docker run --rm -v /tmp/rules:/rules --entrypoint promtool prom/prometheus:v3.16.0-distroless \
             check rules /rules/alerts.yml /rules/more-alerts.yml
+
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Create the settings, as Argo CD does
+        run: |
+          app=deploy/argocd/apps/monitoring.yaml
+          yq '.spec.source.helm.valuesObject' "$app" > /tmp/values.yaml
+          helm template monitoring kube-prometheus-stack -n monitoring -f /tmp/values.yaml \
+            --repo "$(yq .spec.source.repoURL "$app")" --version "$(yq .spec.source.targetRevision "$app")" \
+            > /tmp/monitoring.yaml
+          yq 'select(.kind == "Secret" and .metadata.name == "alertmanager-kps-alertmanager") | .data."alertmanager.yaml"' \
+            /tmp/monitoring.yaml | base64 -d > /tmp/alertmanager.yaml
+          yq 'select(.kind == "Alertmanager") | .spec' /tmp/monitoring.yaml > /tmp/spec.yaml
+          [ "$(yq '.volumes[0].secret.secretName' /tmp/spec.yaml)" = alert-messages ]
+          [ "$(yq '.volumeMounts[0].mountPath' /tmp/spec.yaml)" = /etc/alertmanager/discord ]
+      - name: Send test alerts to a pretend Discord
+        run: |
+          python3 .github/scripts/test-alert-messages.py /tmp/alertmanager.yaml \
+            docker run --rm --network host -v '{dir}:/etc/alertmanager:ro' "$(yq .image /tmp/spec.yaml)" \
+            --config.file=/etc/alertmanager/alertmanager.yaml --storage.path=/alertmanager --cluster.listen-address=
+      - name: Check the rules and dashboards of the platform
+        run: |
+          kubectl kustomize deploy/k8s/monitoring > /tmp/extras.yaml
+          [ "$(yq ea '[select(.metadata.labels.grafana_dashboard == "1")] | length' /tmp/extras.yaml)" = 2 ]
+          jq -e .uid deploy/k8s/monitoring/dashboards/*.json
+          mkdir /tmp/rules
+          yq .spec deploy/k8s/monitoring/portal-alerts.yaml > /tmp/rules/portal.yml
+          docker run --rm -v /tmp/rules:/rules --entrypoint promtool prom/prometheus:v3.16.0-distroless \
+            check rules /rules/portal.yml
 
   example:
     runs-on: ubuntu-latest

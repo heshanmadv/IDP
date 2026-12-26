@@ -1,0 +1,297 @@
+{
+  "uid": "idp-service",
+  "title": "Service",
+  "tags": [
+    "idp"
+  ],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "label": "Team",
+        "type": "query",
+        "query": "label_values(kube_deployment_status_replicas_available, namespace)",
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "query": "label_values(kube_deployment_status_replicas_available{namespace=\"$namespace\"}, deployment)",
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Available pods",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "not installed"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "service",
+          "expr": "kube_deployment_status_replicas_available{namespace=\"$namespace\",deployment=\"$service\"}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Database",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "no database"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "database",
+          "expr": "kube_statefulset_status_replicas_ready{namespace=\"$namespace\",statefulset=\"$service-db\"}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Restarts (24h)",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "restarts",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\",pod=~\"$service-([a-z0-9]+-[a-z0-9]+|db-[0-9]+)\"}[24h]))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Why a pod waits or stopped",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "textMode": "name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{reason}}",
+          "expr": "max by (reason) (kube_pod_container_status_waiting_reason{namespace=\"$namespace\",pod=~\"$service-([a-z0-9]+-[a-z0-9]+|db-[0-9]+)\"}) > 0"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "last stop: {{reason}}",
+          "expr": "max by (reason) (kube_pod_container_status_last_terminated_reason{namespace=\"$namespace\",pod=~\"$service-([a-z0-9]+-[a-z0-9]+|db-[0-9]+)\"}) > 0"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Requests per second",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "all",
+          "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"$namespace\",job=\"$service\",uri!~\"/actuator.*|/health/.*|/metrics\"}[5m]))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "failed (5xx)",
+          "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"$namespace\",job=\"$service\",uri!~\"/actuator.*|/health/.*|/metrics\",status=~\"5..\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Average answer time",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "average",
+          "expr": "sum(rate(http_server_requests_seconds_sum{namespace=\"$namespace\",job=\"$service\",uri!~\"/actuator.*|/health/.*|/metrics\"}[5m])) / sum(rate(http_server_requests_seconds_count{namespace=\"$namespace\",job=\"$service\",uri!~\"/actuator.*|/health/.*|/metrics\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Memory of the service",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{pod}} used",
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"$namespace\",pod=~\"$service-[a-z0-9]+-[a-z0-9]+\",container!=\"\"})"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "limit",
+          "expr": "max(sum by (pod) (kube_pod_container_resource_limits{namespace=\"$namespace\",pod=~\"$service-[a-z0-9]+-[a-z0-9]+\",container!=\"\",resource=\"memory\"}))"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "CPU (cores)",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{pod}}",
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$service-([a-z0-9]+-[a-z0-9]+|db-[0-9]+)\",container!=\"\"}[5m]))"
+        }
+      ]
+    }
+  ]
+}

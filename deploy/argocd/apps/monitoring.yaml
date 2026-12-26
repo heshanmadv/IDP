@@ -54,7 +54,37 @@ spec:
                     requests: { storage: 3Gi }
 
         alertmanager:
+          # Alerts with the label "team" go to Discord: those of the projects and of the portal.
+          # All other ones are only visible in Prometheus.
+          config:
+            route:
+              routes:
+                - receiver: discord
+                  matchers: ['team != ""']
+                  # One message per service, also when several of its alerts fire.
+                  group_by: [team, project, service]
+            receivers:
+              - name: 'null'
+              - name: discord
+                discord_configs:
+                  - webhook_url_file: /etc/alertmanager/discord/url
+                    title: >-
+                      {{ if eq .Status "firing" }}🔴 Problem{{ else }}✅ Solved{{ end }}:
+                      {{ .GroupLabels.project }} / {{ .GroupLabels.service }}
+                    # localhost:18030 is Grafana through scripts/tunnel.sh. A company puts its own address here.
+                    message: |-
+                      {{ range .Alerts.Firing }}**{{ .Labels.alertname }}** ({{ .Labels.severity }}): {{ .Annotations.summary }}
+                      {{ end }}{{ range .Alerts.Resolved }}**{{ .Labels.alertname }}** is solved.
+                      {{ end }}
+                      Team: {{ .GroupLabels.team }}
+                      Dashboard: http://localhost:18030{{ with .CommonAnnotations.dashboard }}{{ . }}{{ else }}/d/idp-service?var-namespace={{ .GroupLabels.team }}&var-service={{ .GroupLabels.project }}-{{ .GroupLabels.service }}{{ end }}
           alertmanagerSpec:
+            # Made by scripts/server/create-alert-secret.sh. Alertmanager also starts without it.
+            volumes:
+              - name: discord
+                secret: { secretName: alert-messages, optional: true }
+            volumeMounts:
+              - { name: discord, mountPath: /etc/alertmanager/discord, readOnly: true }
             resources:
               requests: { cpu: 10m, memory: 48Mi }
               limits: { memory: 128Mi }
