@@ -19,6 +19,7 @@ import {
   catalogConditions,
   createCatalogConditionalDecision,
 } from '@backstage/plugin-catalog-backend/alpha';
+import { kubernetesProxyPermission } from '@backstage/plugin-kubernetes-common';
 import {
   createScaffolderTemplateConditionalDecision,
   scaffolderTemplateConditions,
@@ -39,7 +40,8 @@ export const INFRA_TEMPLATE_TAG = 'infra';
  *  2. member of group platform-team          -> ALLOW everything
  *  3. delete / unregister a catalog entity   -> only the owner of that entity
  *  4. read parameters/steps of a template    -> ALLOW unless the template has the tag "infra"
- *  5. everything else                        -> ALLOW (open baseline, tighten later)
+ *  5. direct requests to the cluster (logs)  -> DENY, they would show every team
+ *  6. everything else                        -> ALLOW (open baseline, tighten later)
  */
 export class IdpPermissionPolicy implements PermissionPolicy {
   constructor(private readonly userInfo: UserInfoService) {}
@@ -74,6 +76,10 @@ export class IdpPermissionPolicy implements PermissionPolicy {
       return createScaffolderTemplateConditionalDecision(request.permission, {
         not: scaffolderTemplateConditions.hasTag({ tag: INFRA_TEMPLATE_TAG }),
       });
+    }
+
+    if (isPermission(request.permission, kubernetesProxyPermission)) {
+      return { result: AuthorizeResult.DENY };
     }
 
     return { result: AuthorizeResult.ALLOW };

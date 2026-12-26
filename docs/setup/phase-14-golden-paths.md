@@ -17,6 +17,7 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `platform/standards/company.yaml` | rules and versions for every project |
 | `platform/examples/<name>/` | an example, and the files the engine must create for it |
 | `portal/packages/golden-path-engine/` | the engine; start it with `scripts/idp.sh` |
+| `deploy/k8s/portal/rbac.yaml` | what the portal may read in the cluster |
 | `deploy/argocd/projects/` | what each team may deploy, and where |
 | `deploy/argocd/apps/team-projects.yaml` | deploys every approved project |
 | `deploy/argocd/apps/sealed-secrets.yaml` | decrypts passwords inside the cluster |
@@ -105,6 +106,16 @@ checks as `idp.sh approve`: company rules, protected files, a finished build, an
   `approvedCommit` by hand: the gate would approve the newest commit again.
 - The gate uses `GITHUB_TOKEN` of the portal. It needs the same scopes as for creating projects, and write access to `idp-projects`.
 - A portal on a laptop never approves anything.
+
+## See the running service
+The page of a service that runs on Kubernetes has two places to look at:
+
+- **Overview**, card *Approval*: the golden path, and if the newest version is approved.
+- **Tab *Kubernetes***: the pods, their state and restarts, and the reason when something is wrong. Databases have it too.
+
+The portal reads the cluster with its own service account. `deploy/k8s/portal/rbac.yaml` allows only reading, and no passwords.
+Everybody who can sign in sees the state of the pods. **Logs and events are only for the platform team**, because the plugin
+cannot limit them to one team; every team gets its own logs in A6. Projects on a VM have no such tab.
 
 ## Create a project with commands
 1. **GitHub:** create the private repository `Adaptive-idp/online-orders`, completely empty.
@@ -479,6 +490,8 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | Card *Approval*: *No result yet* | a new project needs up to 2 minutes; is there a file for it in `idp-projects`? Errors of the gate: `kubectl logs -n idp deploy/portal --tail=500 \| grep approval-gate` |
 | Card *Approval*: *GitHub answered 401* or *403* in the log | `GITHUB_TOKEN` of the portal has expired or may not write to `idp-projects` |
+| Tab *Kubernetes*: *no resources*, but approved | Argo CD needs a few minutes; then look at the application `project-<name>` in Argo CD |
+| Tab *Kubernetes*: *403* or *Forbidden* | the application `idp-portal` in Argo CD must be `Synced`: it creates the service account |
 | VM log: *approvedCommit is not valid* | normal for a new project until its first build is approved |
 | `approve`: *images are older than the code* | `idp-build` is still running or failed: open **Actions** of the project |
 | `/call-payments` answers *500* or *503* | the log of `orders`; is the called service in http://localhost:18500, and is it green? |

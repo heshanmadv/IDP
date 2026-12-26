@@ -1,6 +1,10 @@
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { catalogEntityDeletePermission } from '@backstage/plugin-catalog-common/alpha';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
+import {
+  kubernetesProxyPermission,
+  kubernetesResourcesReadPermission,
+} from '@backstage/plugin-kubernetes-common';
 import { taskCreatePermission } from '@backstage/plugin-scaffolder-common/alpha';
 import {
   templateParameterReadPermission,
@@ -36,6 +40,7 @@ describe('IdpPermissionPolicy', () => {
       templateParameterReadPermission,
       templateStepReadPermission,
       taskCreatePermission,
+      kubernetesProxyPermission,
     ]) {
       const r = await policy.handle({ permission }, user);
       expect(r.result).toBe(AuthorizeResult.ALLOW);
@@ -81,11 +86,21 @@ describe('IdpPermissionPolicy', () => {
     }
   });
 
+  it('keeps direct requests to the cluster from regular users', async () => {
+    const { policy, user } = userWith(['group:default/team-orders']);
+    const r = await policy.handle(
+      { permission: kubernetesProxyPermission },
+      user,
+    );
+    expect(r.result).toBe(AuthorizeResult.DENY);
+  });
+
   it('allows other actions for regular users', async () => {
     const { policy, user } = userWith(['user:default/someone']);
     for (const permission of [
       catalogEntityReadPermission,
       taskCreatePermission,
+      kubernetesResourcesReadPermission,
     ]) {
       const r = await policy.handle({ permission }, user);
       expect(r.result).toBe(AuthorizeResult.ALLOW);

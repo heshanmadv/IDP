@@ -18,6 +18,10 @@ import useInterval from 'react-use/esm/useInterval';
 import { Approval } from './types';
 
 const useStyles = makeStyles((theme: Theme) => ({
+  goldenPath: {
+    marginBottom: theme.spacing(1),
+    wordBreak: 'break-word',
+  },
   reasons: {
     margin: theme.spacing(1, 0),
     paddingLeft: theme.spacing(2.5),
@@ -25,7 +29,7 @@ const useStyles = makeStyles((theme: Theme) => ({
   },
 }));
 
-/** Shows if the newest version of a project is deployed, and why not. */
+/** Shows the golden path, if the newest version of a project is deployed, and why not. */
 export const ApprovalCard = () => {
   const classes = useStyles();
   const { entity } = useEntity();
@@ -33,6 +37,7 @@ export const ApprovalCard = () => {
   const { fetch } = useApi(fetchApiRef);
   const slug = entity.metadata.annotations?.['github.com/project-slug'] ?? '';
   const project = slug.split('/')[1];
+  const goldenPath = entity.metadata.annotations?.['idp.io/golden-path'];
 
   const { value, error, retry } = useAsyncRetry(async () => {
     const response = await fetch(
@@ -101,5 +106,12 @@ export const ApprovalCard = () => {
     );
   };
 
-  return <InfoCard title="Approval">{content()}</InfoCard>;
+  return (
+    <InfoCard title="Approval">
+      <Typography className={classes.goldenPath}>
+        Golden path: <b>{goldenPath}</b>
+      </Typography>
+      {content()}
+    </InfoCard>
+  );
 };

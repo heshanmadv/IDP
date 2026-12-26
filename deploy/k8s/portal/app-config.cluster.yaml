@@ -16,6 +16,28 @@ backend:
 idp:
   automaticApproval: true
 
+# The Kubernetes tab. The portal reads its own cluster with its service account.
+kubernetes:
+  serviceLocatorMethod: { type: multiTenant }
+  # The same list as in rbac.yaml.
+  objectTypes:
+    - pods
+    - services
+    - deployments
+    - replicasets
+    - statefulsets
+    - horizontalpodautoscalers
+    - cronjobs
+    - jobs
+  clusterLocatorMethods:
+    - type: config
+      clusters:
+        - name: idp
+          url: https://kubernetes.default.svc
+          authProvider: serviceAccount
+          caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          skipMetricsLookup: true # this cluster has no metrics-server
+
 auth:
   # Not "development": this turns Guest off (server side and on the sign-in page).
   environment: production

@@ -451,8 +451,8 @@ Run them one or two at a time on the server, because the cluster is limited to a
 | 1 ✅ | The form creates the project | A project is created from the portal |
 | 2 ✅ | **See before you create:** golden path, reasons, contents and files | The developer sees all of it, and nothing exists on GitHub yet |
 | 3 ✅ | The approval gate runs by itself | A green build is deployed without a command |
-| 4 (next) | Kubernetes tab on the service page | The page shows the pods and the golden path |
-| 5 | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
+| 4 ✅ | Kubernetes tab on the service page | The page shows the pods and the golden path |
+| 5 (next) | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
 | 6 | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
 
 Why this order: the preview comes first because a developer must not create something unseen, and step 5 shows its changes
@@ -519,7 +519,7 @@ Page 4  Review        Open pull request
 | `approvalGate.ts`, `projectRegistry.ts` in the backend | Scheduled approval gate; reads and writes `idp-projects` | 3 ✅ |
 | Action `idp:register-project` | Adds a new project to `idp-projects`, without an approved commit | 3 ✅ |
 | `ApprovalCard.tsx` in `packages/app/src/modules/goldenPath` | Result and reasons on the service page | 3 ✅ |
-| `portal/app-config*.yaml`, `deploy/k8s/portal/` | Kubernetes connection with a read-only service account | 4 |
+| `portal/app-config*.yaml`, `deploy/k8s/portal/` | Kubernetes connection with a read-only service account; logs only for the platform team until A6 | 4 ✅ |
 | `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 |
 | Action `idp:change-project`, `templates/change-project` | Opens the pull request | 5 |
 

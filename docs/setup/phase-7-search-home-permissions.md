@@ -22,12 +22,13 @@ The allow-all policy is replaced by our own: `portal/packages/backend/src/permis
 | 2 | Member of group `platform-team` | ALLOW everything |
 | 3 | Delete/unregister a catalog entity | ALLOW only if the user (or one of their groups) **owns** the entity |
 | 4 | Read parameters/steps of a template tagged `infra` | DENY for non-admins (the template becomes unusable for them) |
-| 5 | Everything else | ALLOW (open baseline) |
+| 5 | Direct requests to the cluster (logs and events in the tab *Kubernetes*) | DENY for non-admins, because they would show every team |
+| 6 | Everything else | ALLOW (open baseline) |
 
 Notes
 - Membership comes from the catalog (`catalog/org/users.yaml`: `memberOf`). `heshanmadv` is in `platform-team`, so you are an admin; sign in as **Guest** to see the restricted behaviour.
 - Rule 4 has no effect until a template has the tag `infra` (e.g. the Terraform templates planned later).
-- Unit tests: `permissionPolicy.test.ts` (5 tests), run with `yarn test permissionPolicy` in `portal/packages/backend`.
+- Unit tests: `permissionPolicy.test.ts` (6 tests), run with `yarn test permissionPolicy` in `portal/packages/backend`.
 - Groups are matched by reference `group:default/platform-team`; renaming the group requires changing `PLATFORM_ADMIN_GROUP`.
 
 ## Verify

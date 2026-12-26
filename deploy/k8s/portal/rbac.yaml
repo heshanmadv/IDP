@@ -1,0 +1,42 @@
+# What the portal may read in the cluster, for the Kubernetes tab of a service.
+# Only reading, and no Secrets or ConfigMaps.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: portal
+  namespace: idp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: idp-portal-read
+rules:
+  - apiGroups: ['']
+    resources: [pods, services]
+    verbs: [get, list]
+  # Only the platform team can use these two, see permissionPolicy.ts.
+  - apiGroups: ['']
+    resources: [events, pods/log]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets]
+    verbs: [get, list]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list]
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: idp-portal-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: idp-portal-read
+subjects:
+  - kind: ServiceAccount
+    name: portal
+    namespace: idp

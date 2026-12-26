@@ -237,7 +237,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 (steps 1 to 3 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
+| A3 (steps 1 to 4 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
@@ -248,9 +248,9 @@ a golden path, the developer changes the options, and the platform creates the p
 |---|---|
 | 1 ✅ | Form *New project* creates the repository |
 | 2 ✅ | The form shows the golden path, the reasons, the contents and the files **before** it creates anything |
-| 3 (next) | Automatic approval: a green build is deployed without a command |
-| 4 | Kubernetes tab: the service page shows its pods |
-| 5 | Form *Change project* opens a pull request, for example to add Consul or a service |
+| 3 ✅ | Automatic approval: a green build is deployed without a command |
+| 4 ✅ | Kubernetes tab: the service page shows its pods |
+| 5 (next) | Form *Change project* opens a pull request, for example to add Consul or a service |
 | 6 | Node.js as a golden path; the old Node.js template is removed |
 
 ### Not planned
@@ -321,7 +321,7 @@ Recommendation: choose the cloud the company or university already uses.
 | 7 | **GitOps and monitoring of the portal** | A push deploys the portal; an alert fires when it is down | Built |
 | 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built |
 | 9 | **Options per project** | One team uses Consul and a database, another one does not | Built |
-| 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Planned (A3) |
+| 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Built |
 | 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | By command; from the portal planned (A3) |
 | 12 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
 | 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
@@ -332,5 +332,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A3, step 4: the Kubernetes tab on the service page, see the
+Phase 14, milestone A3, step 5: change a project from the portal with a pull request, see the
 [design](design/adaptive-idp.md#11-a3-use-it-from-the-portal).

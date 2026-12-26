@@ -12,7 +12,10 @@ const entity = {
   kind: 'Component',
   metadata: {
     name: 'web-shop-cart',
-    annotations: { 'github.com/project-slug': 'Adaptive-idp/web-shop' },
+    annotations: {
+      'github.com/project-slug': 'Adaptive-idp/web-shop',
+      'idp.io/golden-path': 'java-microservices-kubernetes@1.2.0',
+    },
   },
 };
 const approval = {
@@ -47,6 +50,9 @@ describe('ApprovalCard', () => {
   it('shows an approved version', async () => {
     const fetch = show(200, approval);
     expect(await screen.findByText(/is approved/)).toBeInTheDocument();
+    expect(
+      screen.getByText('java-microservices-kubernetes@1.2.0'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /bbbbbbb/ })).toHaveAttribute(
       'href',
       `https://github.com/Adaptive-idp/web-shop/commit/${approval.commit}`,

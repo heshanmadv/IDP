@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: idp
 resources:
   - deployment.yaml
+  - rbac.yaml
   - service.yaml
 
 # A changed config file gets a new ConfigMap name, so the portal restarts by itself.

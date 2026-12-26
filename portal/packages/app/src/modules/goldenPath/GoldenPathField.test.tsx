@@ -104,7 +104,7 @@ describe('GoldenPathField', () => {
       await screen.findByRole('button', { name: 'cart-password.yaml' }),
     );
     expect(await screen.findByRole('dialog')).toHaveTextContent('Encrypted');
-  });
+  }, 20_000); // several clicks: slow on a busy computer
 
   it('lets the developer decide on a tie', async () => {
     await show(

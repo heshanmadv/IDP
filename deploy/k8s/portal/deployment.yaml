@@ -13,6 +13,7 @@ spec:
     metadata:
       labels: { app: portal }
     spec:
+      serviceAccountName: portal # see rbac.yaml
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
