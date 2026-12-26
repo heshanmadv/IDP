@@ -237,7 +237,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 (steps 1 to 4 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
+| A3 (steps 1 to 5 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
@@ -250,8 +250,8 @@ a golden path, the developer changes the options, and the platform creates the p
 | 2 ✅ | The form shows the golden path, the reasons, the contents and the files **before** it creates anything |
 | 3 ✅ | Automatic approval: a green build is deployed without a command |
 | 4 ✅ | Kubernetes tab: the service page shows its pods |
-| 5 (next) | Form *Change project* opens a pull request, for example to add Consul or a service |
-| 6 | Node.js as a golden path; the old Node.js template is removed |
+| 5 ✅ | Form *Change project* opens a pull request, for example to add Consul or a service |
+| 6 (next) | Node.js as a golden path; the old Node.js template is removed |
 
 ### Not planned
 AI features, FinOps, approvals, Tech Radar, scorecards, PagerDuty and Slack bots. They don't make the platform
@@ -332,5 +332,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A3, step 5: change a project from the portal with a pull request, see the
+Phase 14, milestone A3, step 6: Node.js as a golden path, and remove the old Node.js template, see the
 [design](design/adaptive-idp.md#11-a3-use-it-from-the-portal).

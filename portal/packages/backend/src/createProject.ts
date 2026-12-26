@@ -22,6 +22,7 @@ import {
   NewProjectOptions,
   prepareProject,
 } from './newProject';
+import { changeProjectAction } from './changeProject';
 import { ProjectRegistry } from './projectRegistry';
 
 const entrySchema = z.object({
@@ -97,7 +98,7 @@ export function registerProjectAction(options: {
 
 export default createBackendModule({
   pluginId: 'scaffolder',
-  moduleId: 'idp-create-project',
+  moduleId: 'idp-projects',
   register(env) {
     env.registerInit({
       deps: {
@@ -108,12 +109,11 @@ export default createBackendModule({
       },
       async init({ actions, config, reader, userInfo }) {
         const platformUrl = config.getString('idp.platform');
+        const registry = () => ProjectRegistry.fromConfig(config);
         actions.addActions(
           createProjectAction({ platformUrl, reader, userInfo }),
-          registerProjectAction({
-            registry: () => ProjectRegistry.fromConfig(config),
-            userInfo,
-          }),
+          registerProjectAction({ registry, userInfo }),
+          changeProjectAction({ platformUrl, reader, registry, userInfo }),
         );
       },
     });

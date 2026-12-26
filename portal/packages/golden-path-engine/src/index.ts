@@ -13,6 +13,13 @@ export {
 export { checkProject } from './check';
 export { createProject, type NewProject } from './create';
 export {
+  changeProject,
+  currentProject,
+  type ChangeResult,
+  type CurrentProject,
+  type ProjectChange,
+} from './change';
+export {
   previewProject,
   type Offer,
   type Preview,

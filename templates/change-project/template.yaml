@@ -1,0 +1,63 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+# https://backstage.io/docs/features/software-templates/writing-templates
+kind: Template
+metadata:
+  name: change-project
+  title: Change project
+  description: Change the options of your project, or add a service or a database. You get a pull request.
+  tags: [recommended]
+spec:
+  owner: platform-team
+  type: service
+  presentation:
+    buttonLabels:
+      createButtonText: Open pull request
+
+  # Every page is filled from the project: portal/packages/app/src/modules/goldenPath
+  parameters:
+    - title: Project
+      required: [project]
+      properties:
+        project:
+          title: Project
+          type: string
+          ui:field: ProjectToChange
+    - title: Changes
+      required: [changes]
+      properties:
+        changes:
+          title: Changes
+          type: object
+          ui:field: ProjectChanges
+          ui:backstage:
+            review:
+              explode: false
+    - title: Preview
+      required: [preview]
+      properties:
+        preview:
+          title: Preview
+          type: string
+          ui:field: ChangePreview
+          ui:backstage:
+            review:
+              show: false
+
+  steps:
+    - id: change
+      name: Open the pull request
+      action: idp:change-project
+      input:
+        change: ${{ parameters.changes }}
+        preview: ${{ parameters.preview }}
+
+  output:
+    links:
+      - title: Pull request
+        url: ${{ steps['change'].output.url }}
+    text:
+      - title: Next step
+        content: |
+          **${{ steps['change'].output.summary }}**
+
+          The build tests the pull request. Look at it with your team and merge it. The platform then checks the new version and deploys it.

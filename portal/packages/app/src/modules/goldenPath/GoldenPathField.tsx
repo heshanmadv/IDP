@@ -1,12 +1,6 @@
 import { Progress } from '@backstage/core-components';
-import {
-  discoveryApiRef,
-  fetchApiRef,
-  useApi,
-} from '@backstage/core-plugin-api';
 import type { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 import { createFormField } from '@backstage/plugin-scaffolder-react/alpha';
-import Button from '@material-ui/core/Button';
 import FormControlLabel from '@material-ui/core/FormControlLabel';
 import Radio from '@material-ui/core/Radio';
 import RadioGroup from '@material-ui/core/RadioGroup';
@@ -15,11 +9,11 @@ import Typography from '@material-ui/core/Typography';
 import { useEffect, useState } from 'react';
 import useAsyncRetry from 'react-use/esm/useAsyncRetry';
 import { OfferDetails } from './OfferDetails';
+import { Problem } from './Problem';
 import { Preview } from './types';
+import { useBackend } from './useBackend';
 
 const useStyles = makeStyles((theme: Theme) => ({
-  // One line for each problem.
-  problem: { whiteSpace: 'pre-line', marginBottom: theme.spacing(1) },
   others: { marginTop: theme.spacing(3) },
 }));
 
@@ -33,8 +27,7 @@ export const GoldenPathField = ({
   onChange,
 }: FieldExtensionComponentProps<string>) => {
   const classes = useStyles();
-  const discoveryApi = useApi(discoveryApiRef);
-  const { fetch } = useApi(fetchApiRef);
+  const ask = useBackend();
   const { goldenPath: _, ...answers } = formContext?.formData ?? {};
   const body = JSON.stringify(answers);
   // Coming back from the next page keeps the choice, if it still fits.
@@ -45,23 +38,7 @@ export const GoldenPathField = ({
     loading,
     error,
     retry,
-  } = useAsyncRetry(async (): Promise<Preview> => {
-    const response = await fetch(
-      `${await discoveryApi.getBaseUrl('golden-path')}/preview`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      },
-    );
-    const result = await response.json().catch(() => undefined);
-    if (!response.ok || !result) {
-      throw new Error(
-        result?.error?.message ?? `The portal answered ${response.status}`,
-      );
-    }
-    return result;
-  }, [body, discoveryApi, fetch]);
+  } = useAsyncRetry(() => ask<Preview>('/preview', body), [ask, body]);
 
   // Without a value, the form does not continue to the next page.
   useEffect(() => {
@@ -76,18 +53,11 @@ export const GoldenPathField = ({
   if (loading) return <Progress />;
   if (error || !preview) {
     return (
-      <div role="alert">
-        <Typography variant="h6">This project cannot be created yet</Typography>
-        <Typography color="error" className={classes.problem}>
-          {error?.message}
-        </Typography>
-        <Typography paragraph>
-          Go back and change your answers, or try again.
-        </Typography>
-        <Button variant="outlined" onClick={retry}>
-          Try again
-        </Button>
-      </div>
+      <Problem
+        title="This project cannot be created yet"
+        message={error?.message}
+        onRetry={retry}
+      />
     );
   }
 

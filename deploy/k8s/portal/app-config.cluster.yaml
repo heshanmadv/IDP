@@ -73,6 +73,10 @@ catalog:
       rules:
         - allow: [Template]
     - type: url
+      target: https://github.com/heshanmadv/IDP/blob/main/templates/change-project/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
       target: https://github.com/heshanmadv/IDP/blob/main/catalog/org/groups.yaml
       rules:
         - allow: [Group]

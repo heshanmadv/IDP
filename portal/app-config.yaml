@@ -261,6 +261,10 @@ catalog:
       target: ../../../templates/adaptive-project/template.yaml
       rules:
         - allow: [Template]
+    - type: file
+      target: ../../../templates/change-project/template.yaml
+      rules:
+        - allow: [Template]
 
     # Our organization data (Phase 3): repo-root catalog/ folder.
     # Relative to packages/backend -> ../../../catalog (= IDP/catalog)

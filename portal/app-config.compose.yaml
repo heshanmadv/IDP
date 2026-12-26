@@ -33,6 +33,10 @@ catalog:
       rules:
         - allow: [Template]
     - type: file
+      target: /workspace/templates/change-project/template.yaml
+      rules:
+        - allow: [Template]
+    - type: file
       target: /workspace/catalog/org/groups.yaml
       rules:
         - allow: [Group]

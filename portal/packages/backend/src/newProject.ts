@@ -38,19 +38,25 @@ export async function readPlatform(
   platformUrl: string,
   reader: Pick<UrlReaderService, 'readTree'>,
 ) {
-  const tree = await reader.readTree(platformUrl);
-  const files = await tree.files();
-  return loadPlatform(
-    new Map(
-      await Promise.all(
-        files.map(
-          async file =>
-            [file.path, (await file.content()).toString('utf8')] as const,
-        ),
-      ),
+  const { files, commit } = await readFiles(platformUrl, reader);
+  return loadPlatform(files, commit);
+}
+
+/** Every file of a folder in Git, and the commit. */
+export async function readFiles(
+  url: string,
+  reader: Pick<UrlReaderService, 'readTree'>,
+) {
+  const tree = await reader.readTree(url);
+  const files = await Promise.all(
+    (
+      await tree.files()
+    ).map(
+      async file =>
+        [file.path, (await file.content()).toString('utf8')] as const,
     ),
-    tree.etag, // the commit
   );
+  return { files: new Map(files), commit: tree.etag };
 }
 
 /** Only a member of the team, or of the platform team, may do this. */
@@ -68,9 +74,10 @@ export async function checkTeam(
     !ownershipEntityRefs.includes(PLATFORM_ADMIN_GROUP)
   ) {
     throw new NotAllowedError(
-      `${userEntityRef} is not a member of ${owner}, and cannot create a project for it`,
+      `${userEntityRef} is not a member of ${owner}, and cannot create or change its projects`,
     );
   }
+  return userEntityRef;
 }
 
 export interface NewProjectOptions {

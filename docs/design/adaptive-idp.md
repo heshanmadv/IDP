@@ -452,8 +452,8 @@ Run them one or two at a time on the server, because the cluster is limited to a
 | 2 ✅ | **See before you create:** golden path, reasons, contents and files | The developer sees all of it, and nothing exists on GitHub yet |
 | 3 ✅ | The approval gate runs by itself | A green build is deployed without a command |
 | 4 ✅ | Kubernetes tab on the service page | The page shows the pods and the golden path |
-| 5 (next) | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
-| 6 | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
+| 5 ✅ | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
+| 6 (next) | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
 
 Why this order: the preview comes first because a developer must not create something unseen, and step 5 shows its changes
 with the same parts. The gate comes before the change form, because every change also needs an approval.
@@ -506,7 +506,10 @@ Page 4  Review        Open pull request
   the change by hand.
 - **Only `idp.yaml` and `score/` say what the project wants.** The form changes these two and lets the engine do the rest.
 - **A project with an older golden path version is refused** with a clear message until A5 can update it.
-- **Only the team of the project, or the platform team, may do it.** The team comes from the catalog, not from the form.
+- **Only the team of the project, or the platform team, may do it.** The team comes from `idp-projects`, not from the form.
+- **The preview has an id**, a hash of its result. The action makes the change again and stops when the id is different, so
+  the pull request is always what the developer saw. New passwords and the platform commit do not count.
+- **One commit, made through the GitHub API** on the exact commit that was read. One open change for each project.
 
 ### Code
 
@@ -520,8 +523,9 @@ Page 4  Review        Open pull request
 | Action `idp:register-project` | Adds a new project to `idp-projects`, without an approved commit | 3 ✅ |
 | `ApprovalCard.tsx` in `packages/app/src/modules/goldenPath` | Result and reasons on the service page | 3 ✅ |
 | `portal/app-config*.yaml`, `deploy/k8s/portal/` | Kubernetes connection with a read-only service account; logs only for the platform team until A6 | 4 ✅ |
-| `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 |
-| Action `idp:change-project`, `templates/change-project` | Opens the pull request | 5 |
+| `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 ✅ |
+| `changeProject.ts`, `pullRequest.ts` in the backend | `GET /projects`, `POST /changes/preview`, and the action `idp:change-project` that opens the pull request | 5 ✅ |
+| `templates/change-project`, three pages in `packages/app/src/modules/goldenPath` | The form | 5 ✅ |
 
 The team check must happen in the backend action, not only in the form, because a form can be bypassed.
 

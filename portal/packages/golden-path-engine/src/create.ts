@@ -100,7 +100,11 @@ export function createFiles(
   return { files, resolved, generated, passwords };
 }
 
-function workload({ name, port = 8080, database }: NewProject['services'][0]) {
+export function workload({
+  name,
+  port = 8080,
+  database,
+}: NewProject['services'][0]) {
   return {
     apiVersion: 'score.dev/v1b1',
     metadata: { name },

@@ -41,6 +41,12 @@ beforeAll(async () => {
           }),
         },
         httpAuth: { credentials: async () => ({}) } as any,
+        registry: {
+          list: async () => [
+            { entry: { name: 'web-shop', team: 'team-orders' } },
+            { entry: { name: 'billing', team: 'team-billing' } },
+          ],
+        } as any,
         cache: {
           get: async (key: string) =>
             key === 'approval:web-shop' ? { problems: ['wait'] } : undefined,
@@ -105,5 +111,38 @@ describe('GET /approvals', () => {
   it('shows the last result', async () => {
     expect(await get('web-shop')).toEqual({ problems: ['wait'] });
     expect(await get('unknown')).toMatchObject({ name: 'NotFoundError' });
+  });
+});
+
+describe('projects and changes', () => {
+  const ask = async (route: string, body?: object) => {
+    const { port } = server.address() as AddressInfo;
+    const response = await fetch(
+      `http://127.0.0.1:${port}${route}`,
+      body && {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    );
+    return response.json();
+  };
+
+  it('lists only the projects of the teams of the user', async () => {
+    expect(await ask('/projects')).toEqual([
+      { name: 'web-shop', team: 'team-orders' },
+    ]);
+  });
+
+  it('refuses projects of other teams, unknown ones and wrong input', async () => {
+    expect(await ask('/projects/billing')).toMatchObject({
+      name: 'NotAllowedError',
+    });
+    expect(await ask('/projects/unknown')).toMatchObject({
+      name: 'NotFoundError',
+    });
+    expect(
+      await ask('/changes/preview', { project: 'web-shop', port: 80 }),
+    ).toMatchObject({ name: 'InputError' });
   });
 });

@@ -10,7 +10,6 @@ import {
   writeEntry,
 } from '@internal/golden-path-engine';
 
-const API = 'https://api.github.com';
 const NAME = /^[a-z][a-z0-9-]*$/;
 
 /** One request to GitHub. The token never appears in an error. */
@@ -22,12 +21,13 @@ export type GithubRequest = (
 export function githubRequest(
   credentials: GithubCredentialsProvider,
   organizationUrl: string,
+  api = 'https://api.github.com',
 ): GithubRequest {
   return async (path, { method = 'GET', body } = {}) => {
     const { headers } = await credentials.getCredentials({
       url: organizationUrl,
     });
-    const response = await fetch(`${API}${path}`, {
+    const response = await fetch(`${api}${path}`, {
       method,
       headers: { ...headers, accept: 'application/vnd.github+json' },
       body: body && JSON.stringify(body),
@@ -61,10 +61,11 @@ export class ProjectRegistry {
 
   static fromConfig(config: Config) {
     const url = config.getString('idp.registry');
-    const credentials = DefaultGithubCredentialsProvider.fromIntegrations(
-      ScmIntegrations.fromConfig(config),
-    );
-    return new ProjectRegistry(url, githubRequest(credentials, url));
+    const integrations = ScmIntegrations.fromConfig(config);
+    const credentials =
+      DefaultGithubCredentialsProvider.fromIntegrations(integrations);
+    const api = integrations.github.byUrl(url)?.config.apiBaseUrl;
+    return new ProjectRegistry(url, githubRequest(credentials, url, api));
   }
 
   async list(): Promise<RegisteredProject[]> {

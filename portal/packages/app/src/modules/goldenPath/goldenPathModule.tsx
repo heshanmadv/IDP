@@ -2,13 +2,35 @@ import { createFrontendModule } from '@backstage/frontend-plugin-api';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import { FormFieldBlueprint } from '@backstage/plugin-scaffolder-react/alpha';
 
-// "ui:field: GoldenPath" in templates/adaptive-project/template.yaml
-const goldenPathField = FormFieldBlueprint.make({
-  name: 'golden-path',
-  params: {
-    field: () => import('./GoldenPathField').then(m => m.goldenPathFormField),
-  },
-});
+// The names after "ui:field" in templates/adaptive-project and templates/change-project
+const formFields = [
+  FormFieldBlueprint.make({
+    name: 'golden-path',
+    params: {
+      field: () => import('./GoldenPathField').then(m => m.goldenPathFormField),
+    },
+  }),
+  FormFieldBlueprint.make({
+    name: 'project-to-change',
+    params: {
+      field: () =>
+        import('./ProjectToChangeField').then(m => m.projectToChangeFormField),
+    },
+  }),
+  FormFieldBlueprint.make({
+    name: 'project-changes',
+    params: {
+      field: () => import('./ChangesField').then(m => m.changesFormField),
+    },
+  }),
+  FormFieldBlueprint.make({
+    name: 'change-preview',
+    params: {
+      field: () =>
+        import('./ChangePreviewField').then(m => m.changePreviewFormField),
+    },
+  }),
+];
 
 // On the page of each service that was created from a golden path.
 const approvalCard = EntityCardBlueprint.make({
@@ -24,7 +46,7 @@ const approvalCard = EntityCardBlueprint.make({
 export const goldenPathModules = [
   createFrontendModule({
     pluginId: 'scaffolder',
-    extensions: [goldenPathField],
+    extensions: formFields,
   }),
   createFrontendModule({ pluginId: 'catalog', extensions: [approvalCard] }),
 ];

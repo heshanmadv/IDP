@@ -1,17 +1,12 @@
-import { CodeSnippet } from '@backstage/core-components';
 import Accordion from '@material-ui/core/Accordion';
 import AccordionDetails from '@material-ui/core/AccordionDetails';
 import AccordionSummary from '@material-ui/core/AccordionSummary';
-import Button from '@material-ui/core/Button';
-import Dialog from '@material-ui/core/Dialog';
-import DialogActions from '@material-ui/core/DialogActions';
-import DialogContent from '@material-ui/core/DialogContent';
-import DialogTitle from '@material-ui/core/DialogTitle';
 import MuiLink from '@material-ui/core/Link';
 import { makeStyles, Theme } from '@material-ui/core/styles';
 import Typography from '@material-ui/core/Typography';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import { ReactNode, useState } from 'react';
+import { FileDialog } from './FileDialog';
 import { Offer, PreviewFile } from './types';
 
 const OWNERS: [PreviewFile['owner'], string][] = [
@@ -19,15 +14,6 @@ const OWNERS: [PreviewFile['owner'], string][] = [
   ['shared', 'You may edit them: the platform updates them until you do'],
   ['platform', 'Managed by the platform: a change by hand is not deployed'],
 ];
-
-const LANGUAGES: Record<string, string> = {
-  yaml: 'yaml',
-  yml: 'yaml',
-  java: 'java',
-  xml: 'xml',
-  md: 'markdown',
-  properties: 'properties',
-};
 
 const useStyles = makeStyles((theme: Theme) => ({
   facts: {
@@ -52,7 +38,7 @@ const useStyles = makeStyles((theme: Theme) => ({
 /** "image-scan" -> "image scan" */
 const words = (text: string) => text.replace(/-/g, ' ');
 
-const size = (mib: number) =>
+export const size = (mib: number) =>
   mib < 1024 ? `${mib} MiB` : `${Number((mib / 1024).toFixed(2))} GiB`;
 
 /** Everything a developer should know about a golden path before using it. */
@@ -143,32 +129,11 @@ export const OfferDetails = ({ offer }: { offer: Offer }) => {
         </AccordionDetails>
       </Accordion>
 
-      <Dialog
-        open={Boolean(open)}
+      <FileDialog
+        file={open}
+        empty="Encrypted passwords. New ones are made when the project is created."
         onClose={() => setOpen(undefined)}
-        maxWidth="md"
-        fullWidth
-        aria-labelledby="golden-path-file"
-      >
-        <DialogTitle id="golden-path-file">{open?.path}</DialogTitle>
-        <DialogContent dividers>
-          {open?.content === undefined ? (
-            <Typography>
-              Encrypted passwords. New ones are made when the project is
-              created.
-            </Typography>
-          ) : (
-            <CodeSnippet
-              text={open.content}
-              language={LANGUAGES[open.path.split('.').pop()!] ?? 'text'}
-              customStyle={{ background: 'transparent', margin: 0 }}
-            />
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpen(undefined)}>Close</Button>
-        </DialogActions>
-      </Dialog>
+      />
     </section>
   );
 };

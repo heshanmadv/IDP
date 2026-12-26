@@ -37,6 +37,7 @@ export const ApprovalCard = () => {
   const { fetch } = useApi(fetchApiRef);
   const slug = entity.metadata.annotations?.['github.com/project-slug'] ?? '';
   const project = slug.split('/')[1];
+  const form = encodeURIComponent(JSON.stringify({ project }));
   const goldenPath = entity.metadata.annotations?.['idp.io/golden-path'];
 
   const { value, error, retry } = useAsyncRetry(async () => {
@@ -112,6 +113,9 @@ export const ApprovalCard = () => {
         Golden path: <b>{goldenPath}</b>
       </Typography>
       {content()}
+      <Link to={`/create/templates/default/change-project?formData=${form}`}>
+        Change this project
+      </Link>
     </InfoCard>
   );
 };

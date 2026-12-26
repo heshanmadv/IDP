@@ -23,7 +23,9 @@ idp.yaml + score/*.yaml -> idp render -> git push -> GitHub builds and scans -> 
 | `deploy/argocd/apps/sealed-secrets.yaml` | decrypts passwords inside the cluster |
 | `deploy/argocd/apps/consul.yaml` | installs Consul and copies the services to it |
 | `templates/adaptive-project/template.yaml` | the form *New project* in the portal |
+| `templates/change-project/template.yaml` | the form *Change project*; its pages are in `portal/packages/app/src/modules/goldenPath/` |
 | `portal/packages/backend/src/createProject.ts` | checks the team and creates the files for the form |
+| `portal/packages/backend/src/changeProject.ts` | checks the team, shows a change and opens the pull request |
 | `portal/packages/backend/src/approvalGate.ts` | the approval gate: checks every new version and approves it |
 | `scripts/get-seal-certificate.sh` | gets the public certificate that encrypts them |
 | `scripts/vm/` | installs and runs the deployment script of a VM |
@@ -91,6 +93,25 @@ Replace `<user>@<server>` with your server login. Never paste a token into a cha
 - A test fails when the form offers something else than the golden paths. So after a change in
   `platform/golden-paths/`, or after switching on JFrog, also change the form.
 - The team needs a namespace with enough free quota: `kubectl describe quota -n <team>`.
+
+## Change a project from the portal (A3)
+1. **Portal:** on the page of a service, the card *Approval* -> **Change this project**. Or *Create* -> **Change project**.
+2. **Portal:** *Changes* shows the current choices. Change an option, add a service, or give a service a database.
+3. **Portal:** *Preview* shows every file that is added, updated or removed. Click a file to see the difference.
+4. **Portal:** *Review*, then *Open pull request*. The link to it appears when the step is green.
+5. **GitHub:** `idp-build` tests the pull request. Look at it with your team, and merge it when it is green.
+6. **Portal:** when the build on `main` is green too, the card *Approval* says that the newest version is approved.
+
+- **Nothing runs differently before the merge.** To cancel a change, close the pull request.
+- **Files that your team edited stay as they are.** The preview and the pull request list them, with the lines to add by hand.
+  Protected files are the exception: they are restored.
+- **One open change for each project.** Two of them would conflict in `idp.lock`. If other commits on `main` cause a
+  conflict, close the pull request and make the change again.
+- **If the project changes after your preview**, nothing is opened, and you look at the preview again.
+- **Not possible here:** removing a service or a database, because data can be lost, and another language, architecture or target.
+- Only a member of the team, or the platform team, can change a project. The server takes the team from `idp-projects`.
+- **Memory:** the preview shows the new total. An update needs room for one more copy of a service, so look at the free quota first:
+  `kubectl describe quota -n <team>`.
 
 ## The approval gate
 Every 2 minutes, the portal looks at the newest commit on `main` of each project in `idp-projects`. It runs the same
@@ -445,34 +466,18 @@ public class CallPayments {
 - Everything in the cluster can read the names and addresses of the services.
 - Consul has the Business Source License: free to use inside a company, but not to sell as a service.
 
-## Change an existing project
-This example moves `online-orders` to golden path 1.1.0 with full monitoring.
+## Change a project by hand
+The form *Change project* does the same. By hand, you can also remove a service or a database, or move to a newer golden path.
 
-1. **Laptop:** change the two lines in `idp.yaml`, then update the files.
-   ```bash
-   cd ~/projects/online-orders && git pull
-   ```
-   ```bash
-   sed -i 's/@1.0.0/@1.1.0/; s/{ registry: ghcr }/{ registry: ghcr, monitoring: full }/' idp.yaml
-   ```
+1. **Laptop:** on a new branch of the project, change `idp.yaml` or `score/`. Then update the files and check them.
    ```bash
    cd ~/projects && ./IDP/scripts/idp.sh render online-orders && ./IDP/scripts/idp.sh check online-orders
    ```
+2. **Laptop:** after a new database, create its password.
    ```bash
-   cd online-orders && git add -A && git commit -m "Add full monitoring" && git push
+   cd ~/projects && ./IDP/scripts/idp.sh secrets online-orders
    ```
-2. **GitHub:** wait until `idp-build` is green.
-3. **Portal:** wait until the card *Approval* on the service page says *approved*.
-4. **Laptop:** open the tunnel.
-   ```bash
-   cd ~/projects/IDP && IDP_SERVER=<user>@<server> bash scripts/tunnel.sh
-   ```
-
-    | Address | What you must see |
-    |---|---|
-    | http://localhost:18090/targets | `online-orders` with 2 of 2 `UP` |
-    | http://localhost:18090/alerts | `ServiceDown` and the other alerts, all inactive |
-    | http://localhost:18030 -> Dashboards | **online-orders** with values |
+3. **GitHub:** open a pull request, wait until `idp-build` is green, and merge it. The approval gate does the rest.
 
 ## Troubleshooting
 | Symptom | Look at |
@@ -488,6 +493,9 @@ This example moves `online-orders` to golden path 1.1.0 with full monitoring.
 | Form: *is not a member of* | the team of the user in `catalog/org/users.yaml` |
 | Form: *Create the GitHub repository* fails | the name already exists in the organization, or `GITHUB_TOKEN` of the portal has expired |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
+| Change project: *already has an open change* | merge or close that pull request first |
+| Change project: *is now version* | the project has an older golden path: see *Change a project by hand* |
+| Change project: *GitHub answered 403* | `GITHUB_TOKEN` of the portal needs the scopes `repo` and `workflow` |
 | Card *Approval*: *No result yet* | a new project needs up to 2 minutes; is there a file for it in `idp-projects`? Errors of the gate: `kubectl logs -n idp deploy/portal --tail=500 \| grep approval-gate` |
 | Card *Approval*: *GitHub answered 401* or *403* in the log | `GITHUB_TOKEN` of the portal has expired or may not write to `idp-projects` |
 | Tab *Kubernetes*: *no resources*, but approved | Argo CD needs a few minutes; then look at the application `project-<name>` in Argo CD |

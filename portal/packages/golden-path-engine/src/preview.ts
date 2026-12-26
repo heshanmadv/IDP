@@ -107,7 +107,7 @@ function offer(project: NewProject, match: Match, platform: Platform): Offer {
 }
 
 /** Services come from the Score files, databases from the generated files. */
-function memoryOf(
+export function memoryOf(
   { services, environments: [{ replicas }] }: ResolvedProject,
   generated: GeneratedFile[],
 ): number {

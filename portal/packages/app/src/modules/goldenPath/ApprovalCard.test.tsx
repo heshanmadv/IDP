@@ -58,6 +58,12 @@ describe('ApprovalCard', () => {
       `https://github.com/Adaptive-idp/web-shop/commit/${approval.commit}`,
     );
     expect(fetch).toHaveBeenCalledWith('http://portal/api/approvals/web-shop');
+    expect(
+      screen.getByRole('link', { name: 'Change this project' }),
+    ).toHaveAttribute(
+      'href',
+      '/create/templates/default/change-project?formData=%7B%22project%22%3A%22web-shop%22%7D',
+    );
   });
 
   it('shows why a version is not deployed', async () => {
