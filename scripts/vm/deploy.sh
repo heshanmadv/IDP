@@ -30,6 +30,18 @@ remove_images() { compose "$1" config --images 2> /dev/null | xargs -r docker im
 
 field() { git -C "$home/registry" show "$list:projects/$name.yaml" | sed -n "s/^$1: *//p" | tr -d "\"'"; }
 
+# Starts a version and waits until all of its containers are healthy.
+start() { # <folder with the files>
+  local states
+  compose "$1" up -d --wait --wait-timeout "$WAIT" --remove-orphans > "$dir/output" 2>&1 || return
+  # Docker Compose before 5.5.1 sometimes reports success when the waiting time is over. So we look ourselves.
+  # shellcheck disable=SC2046
+  states="$(docker inspect -f '{{.State.Health.Status}}' $(compose "$1" ps -aq) 2>&1)" &&
+    ! grep -qvx healthy <<< "$states" && return
+  echo "not healthy after $WAIT seconds: $states" >> "$dir/output"
+  return 1
+}
+
 # Starts the current version if somebody stopped it. Changes nothing when it runs.
 keep_running() {
   [ -d "$dir/current" ] || return 0
@@ -59,7 +71,7 @@ deploy() {
   fi
 
   log "$name: starting $short"
-  if compose "$dir/new" up -d --wait --wait-timeout "$WAIT" --remove-orphans > "$dir/output" 2>&1; then
+  if start "$dir/new"; then
     rm -rf "$dir/old" "$dir/failed"
     [ ! -d "$dir/current" ] || mv "$dir/current" "$dir/old"
     mv "$dir/new" "$dir/current"
@@ -75,7 +87,7 @@ deploy() {
   if [ ! -d "$dir/current" ]; then
     compose "$dir/new" down > "$dir/output" 2>&1
     log "$name: stopped, because there is no older version"
-  elif compose "$dir/current" up -d --wait --wait-timeout "$WAIT" --remove-orphans > "$dir/output" 2>&1; then
+  elif start "$dir/current"; then
     log "$name: went back to $(head -c 7 "$dir/current/commit")"
   else
     log "$name: the older version does not start either: $(tail -n 1 "$dir/output")"
