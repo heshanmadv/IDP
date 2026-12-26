@@ -5,6 +5,7 @@ metadata:
   version: 1.0.0
   description: Docker Compose file that scripts/vm/deploy.sh starts on a VM.
 provides: [health-checks]
+requires: [spring-boot]
 conflicts: [target-kubernetes]
 values:
   versions.file: deploy/vm/version.env

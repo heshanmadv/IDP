@@ -1,0 +1,76 @@
+# Generated and protected by the IDP. Add your own steps in another workflow file.
+# Actions are pinned to full commit ids: a version tag can be moved to other code.
+name: idp-build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['deploy/**', 'docs/**', '**.md']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: idp-build-${{ github.ref }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [tickets]
+    env:
+      IMAGE: ghcr.io/adaptive-idp/help-desk-${{ matrix.service }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # The Dockerfile also runs the tests.
+      - name: Test and build
+        run: docker build -t "$IMAGE" -f "services/${{ matrix.service }}/Dockerfile" .
+
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Sign in to the registry
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the image
+        if: github.event_name == 'push'
+        run: |
+          # Not "docker push": it can borrow layers from other repositories, and GHCR then answers "denied".
+          docker save "$IMAGE" -o "$RUNNER_TEMP/image.tar"
+          skopeo copy --retry-times 3 "docker-archive:$RUNNER_TEMP/image.tar" "docker://$IMAGE"
+
+  # Runs only when every image was built, scanned and published.
+  record-version:
+    if: github.event_name == 'push'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+      - name: Record the new image version
+        run: |
+          file=deploy/k8s/images/kustomization.yaml
+          sed -i "s|newTag: .*|newTag: ${GITHUB_SHA}|" "$file"
+          git diff --quiet "$file" && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record image version ${GITHUB_SHA::7}" "$file"
+          git pull --rebase
+          git push

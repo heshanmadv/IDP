@@ -1,0 +1,7 @@
+# Generated and protected by the IDP. Put your own Kubernetes files in ../extra.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - tickets.yaml
+  - ../monitoring
+  - ../extra

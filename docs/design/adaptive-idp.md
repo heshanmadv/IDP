@@ -169,7 +169,7 @@ IDP/
     golden-paths/                    one file per golden path
     modules/<name>/module.yaml       plus templates/
     standards/company.yaml
-    examples/                        orders, payments, billing + expected files
+    examples/                        orders, payments, billing, help-desk + expected files
   portal/
     packages/golden-path-engine/     NEW: matcher, renderer, lock, command line
     packages/backend/src/goldenPathPlugin.ts NEW: preview API, approval results
@@ -453,7 +453,7 @@ Run them one or two at a time on the server, because the cluster is limited to a
 | 3 ✅ | The approval gate runs by itself | A green build is deployed without a command |
 | 4 ✅ | Kubernetes tab on the service page | The page shows the pods and the golden path |
 | 5 ✅ | **Change project:** a form that opens a pull request | Consul is switched on from the portal, and the team merges it |
-| 6 (next) | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
+| 6 ✅ | Node.js as a golden path; remove `templates/nodejs-service` | A Node.js project is created with the same form |
 
 Why this order: the preview comes first because a developer must not create something unseen, and step 5 shows its changes
 with the same parts. The gate comes before the change form, because every change also needs an approval.
@@ -526,6 +526,7 @@ Page 4  Review        Open pull request
 | `golden-path-engine/src/change.ts` | Applies the new choices to existing files; also used by A4 and A5 | 5 ✅ |
 | `changeProject.ts`, `pullRequest.ts` in the backend | `GET /projects`, `POST /changes/preview`, and the action `idp:change-project` that opens the pull request | 5 ✅ |
 | `templates/change-project`, three pages in `packages/app/src/modules/goldenPath` | The form | 5 ✅ |
+| `platform/modules/nodejs`, golden path `nodejs-microservices-kubernetes`, example `help-desk` | The second language. Shared modules read the `values` of the language module | 6 ✅ |
 
 The team check must happen in the backend action, not only in the form, because a form can be bypassed.
 
@@ -537,7 +538,7 @@ The team check must happen in the backend action, not only in the form, because 
 - The gate deploys a correct change without manual work, and shows the reason when it stops one.
 - A change in the portal opens a pull request, and a file that the team edited is still the same after it.
 
-Step 6 also updates the three config files that list `templates/nodejs-service`: `app-config.yaml`, `app-config.compose.yaml` and `app-config.cluster.yaml`.
+Not part of step 6: a database, Consul or a VM for Node.js. They come when a team needs them.
 
 ## 12. A4: existing projects
 

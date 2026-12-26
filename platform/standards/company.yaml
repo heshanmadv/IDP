@@ -18,6 +18,7 @@ settings:
   springBootVersion: { default: 4.2.1, allowed: [4.2.1] }
   # Must fit the Spring Boot version.
   springCloudVersion: { default: 2026.0.1, allowed: [2026.0.1] }
+  nodeVersion: { default: 24, allowed: [24] }
   javaBasePackage: { default: com.example }
   postgresVersion: { default: 17, allowed: [17] }
 

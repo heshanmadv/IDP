@@ -203,7 +203,7 @@ function resolveService(
   platform: Platform,
   base: {
     project: { name: string };
-    requirements: { target: string };
+    requirements: { language: string; target: string };
     options: Record<string, string>;
     settings: Record<string, string | number>;
   },
@@ -223,7 +223,11 @@ function resolveService(
     );
   }
   const packages = [base.project.name, name].map(n => n.replace(/-/g, ''));
-  for (const word of packages.filter(p => JAVA_WORDS.has(p))) {
+  const reserved =
+    base.requirements.language === 'java'
+      ? packages.filter(p => JAVA_WORDS.has(p))
+      : [];
+  for (const word of reserved) {
     problems.push(`${path}: "${word}" is a reserved word in Java`);
   }
 

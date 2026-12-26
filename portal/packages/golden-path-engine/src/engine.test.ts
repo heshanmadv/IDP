@@ -646,6 +646,48 @@ describe('monolith on a VM', () => {
   });
 });
 
+describe('Node.js', () => {
+  const start = readFolder(path.join(root, 'examples/help-desk/input'));
+  const nodejs = create(start);
+  const IDP = 'services/tickets/src/idp.js';
+
+  it('creates exactly the expected example files', () => {
+    const expected = readFolder(path.join(root, 'examples/help-desk/expected'));
+    const result = new Map([...nodejs].filter(([name]) => !start.has(name)));
+    result.delete(LOCK_FILE);
+    expect(Object.fromEntries(result)).toEqual(Object.fromEntries(expected));
+    expect(checkProject(nodejs, platform)).toEqual([]);
+  });
+
+  it('contains nothing from Java', () => {
+    const text = [...nodejs.values()].join('\n');
+    expect(text).not.toMatch(/java\b|spring|maven|actuator|jvm_/i);
+  });
+
+  it('has metrics only when they are collected', () => {
+    const none = create(
+      edit(start, 'idp.yaml', 'monitoring: full', 'monitoring: none'),
+    );
+    expect(nodejs.get(IDP)).toContain('/metrics');
+    expect(none.get(IDP)).not.toContain('prom-client');
+    // The libraries stay, so the team can switch monitoring on later.
+    expect(none.get('services/tickets/package.json')).toBe(
+      nodejs.get('services/tickets/package.json'),
+    );
+  });
+
+  it('accepts a name that is reserved only in Java', () => {
+    let files = edit(start, 'idp.yaml', '[tickets]', '[class]');
+    const score = files.get('score/tickets.yaml')!;
+    files = new Map(files).set(
+      'score/class.yaml',
+      score.replace('tickets', 'class'),
+    );
+    files.delete('score/tickets.yaml');
+    expect(problems(() => resolveProject(files, platform))).toBe('');
+  });
+});
+
 describe('JFrog', () => {
   const COMPANY = 'standards/company.yaml';
   const JFROG =

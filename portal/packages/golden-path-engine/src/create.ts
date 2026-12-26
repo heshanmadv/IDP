@@ -2,6 +2,7 @@ import { stringify } from 'yaml';
 import { checkProject } from './check';
 import { IdpError, throwIfAny } from './errors';
 import { createLock, LOCK_FILE, writeLock } from './lock';
+import { selectModules } from './modules';
 import {
   describeRecommendation,
   goldenPathId,
@@ -86,8 +87,16 @@ export function createFiles(
       },
     )}`,
   );
+  // Each language has its own usual amount of memory.
+  const values = Object.assign(
+    {},
+    ...selectModules(goldenPath, options, platform).map(m => m.values),
+  );
   for (const service of services) {
-    files.set(`score/${service.name}.yaml`, stringify(workload(service)));
+    files.set(
+      `score/${service.name}.yaml`,
+      stringify(workload(service, values)),
+    );
   }
 
   const resolved = resolveProject(files, platform);
@@ -100,11 +109,10 @@ export function createFiles(
   return { files, resolved, generated, passwords };
 }
 
-export function workload({
-  name,
-  port = 8080,
-  database,
-}: NewProject['services'][0]) {
+export function workload(
+  { name, port = 8080, database }: NewProject['services'][0],
+  values: Record<string, string>,
+) {
   return {
     apiVersion: 'score.dev/v1b1',
     metadata: { name },
@@ -113,8 +121,8 @@ export function workload({
       app: {
         image: '.',
         resources: {
-          requests: { cpu: '50m', memory: '256Mi' },
-          limits: { cpu: '500m', memory: '512Mi' },
+          requests: { cpu: '50m', memory: values['runtime.memoryRequest'] },
+          limits: { cpu: '500m', memory: values['runtime.memoryLimit'] },
         },
       },
     },

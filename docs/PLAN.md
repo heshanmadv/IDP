@@ -110,7 +110,7 @@ IDP/
 │   └── plugins/                 NEW  golden path API, form fields, template actions
 ├── platform/                    NEW  schema, golden paths, modules, standards, examples
 ├── catalog/                     teams, users, domains, systems, components, APIs, resources
-├── templates/nodejs-service/    first software template
+├── templates/                   the forms New project and Change project
 ├── deploy/
 │   ├── argocd/                  root.yaml and one file per application
 │   └── k8s/                     portal, postgres, monitoring
@@ -173,7 +173,7 @@ Full commands: [setup/phase-0-wsl2.md](setup/phase-0-wsl2.md)
 - **Done when:** the catalog graph shows owner → system → components → APIs relationships.
 
 ### Phase 5 — Software Templates (golden paths)
-- `templates/nodejs-service`: form → `fetch:template` → `publish:github` → `catalog:register`.
+- Replaced in Phase 14 by the form *New project*. The first version was `templates/nodejs-service`: form → `fetch:template` → `publish:github` → `catalog:register`.
   Skeleton contains: app code, `Dockerfile`, `.github/workflows/ci.yaml`, `catalog-info.yaml`, `mkdocs.yml` + `docs/`.
 - More languages come as modules in Phase 14, not as separate templates.
 - **Done when:** clicking "Create" produces a new GitHub repo whose CI runs green and which appears in the catalog with docs.
@@ -237,7 +237,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | Prepare ✅ | Remove unused plugins and example data, run tests in CI, pin GitHub Actions to exact commits | The portal works as before |
 | A1 ✅ | Engine and first golden path (Java microservices on Kubernetes) | One command creates a project that runs on the cluster |
 | A2 ✅ (JFrog built, not tested with a real account) | Matching, options, second golden path (Java monolith on a VM) | Three teams get three different projects from two golden paths |
-| A3 (steps 1 to 5 of 6 done) | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
+| A3 ✅ | Create and change projects from the portal, see the steps below | A developer sees the golden path before creating, gets a running service, and changes it through a pull request |
 | A4 | Existing projects | A pull request is open on a real older project |
 | A5 | Safe updates | One rule change reaches every affected project, and edited files are kept |
 | A6 | Logs, traces, policies, alert messages | One alert leads to the dashboard and logs of that service |
@@ -251,7 +251,7 @@ a golden path, the developer changes the options, and the platform creates the p
 | 3 ✅ | Automatic approval: a green build is deployed without a command |
 | 4 ✅ | Kubernetes tab: the service page shows its pods |
 | 5 ✅ | Form *Change project* opens a pull request, for example to add Consul or a service |
-| 6 (next) | Node.js as a golden path; the old Node.js template is removed |
+| 6 ✅ | Node.js as a golden path; the old Node.js template is removed |
 
 ### Not planned
 AI features, FinOps, approvals, Tech Radar, scorecards, PagerDuty and Slack bots. They don't make the platform
@@ -313,7 +313,7 @@ Recommendation: choose the cloud the company or university already uses.
 | # | Capability | Example | State |
 |---|---|---|---|
 | 1 | **Software catalog** | "Who owns Orders Service, and what depends on it?" → open its page | Built |
-| 2 | **Create a service** | *Create → Node.js Service* → a repository with code, Dockerfile, CI and docs, listed in the catalog | Built (not deployed yet) |
+| 2 | **Create a project** | *Create → New project* → Java or Node.js code, build, deployment, monitoring and docs, listed in the catalog | Built |
 | 3 | **Docs next to the code** | Markdown in `docs/` appears in the *Docs* tab and in search | Built |
 | 4 | **API catalog** | Read the Orders API and see who uses it before changing it | Built |
 | 5 | **CI visibility** | The service page shows its latest GitHub Actions runs | Built |
@@ -322,7 +322,7 @@ Recommendation: choose the cloud the company or university already uses.
 | 8 | **Recommended golden path** | "Java, microservices, Kubernetes" → best match with the reason | Built |
 | 9 | **Options per project** | One team uses Consul and a database, another one does not | Built |
 | 10 | **Form to running service** | The new service is deployed, and its pods appear on its page | Built |
-| 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | By command; from the portal planned (A3) |
+| 11 | **Change a project** | A team adds Consul in the portal → a pull request shows every changed file | Built |
 | 12 | **Existing projects** | An older Java project joins through a pull request | Planned (A4) |
 | 13 | **Safe updates** | One Java version rule opens a pull request for each affected project | Planned (A5) |
 | 14 | **Rules stay in force** | A team removes the image scan → the change is not deployed, and the old version keeps running | Built |
@@ -332,5 +332,5 @@ Recommendation: choose the cloud the company or university already uses.
 
 ## 8. Next step
 
-Phase 14, milestone A3, step 6: Node.js as a golden path, and remove the old Node.js template, see the
-[design](design/adaptive-idp.md#11-a3-use-it-from-the-portal).
+Phase 14, milestone A4: an existing project joins through a pull request, see the
+[design](design/adaptive-idp.md#12-a4-existing-projects).

@@ -60,11 +60,14 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [orders, payments]
+        include:
+          - { project: online-orders, service: orders }
+          - { project: online-orders, service: payments }
+          - { project: help-desk, service: tickets }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Test and build the example service
-        working-directory: platform/examples/online-orders/expected
+        working-directory: platform/examples/${{ matrix.project }}/expected
         run: docker build -t example -f services/${{ matrix.service }}/Dockerfile .
       - name: Scan the image
         # v0.35.0, with Trivy v0.69.3
@@ -74,6 +77,23 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+      # The Java services run in the job "cluster".
+      - name: Run it like the cluster does
+        if: matrix.project == 'help-desk'
+        working-directory: platform/examples/help-desk/expected/deploy/k8s
+        run: |
+          probe() { yq "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].$1.httpGet.path" base/tickets.yaml; }
+          docker run -d --name app -p 8080:8080 --read-only --tmpfs /tmp --memory 256m --cpus 0.5 \
+            --cap-drop ALL --security-opt no-new-privileges example
+          for path in "$(probe livenessProbe)" "$(probe readinessProbe)"; do
+            curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://localhost:8080$path" | grep UP
+          done
+          curl -fsS http://localhost:8080/ | grep help-desk-tickets
+          curl -fsS "http://localhost:8080$(yq '.spec.endpoints[0].path' monitoring/metrics.yaml)" > /tmp/metrics.txt
+          grep -m1 '^http_server_requests_seconds_bucket' /tmp/metrics.txt
+          grep '^nodejs_heap_size_used_bytes' /tmp/metrics.txt
+          docker stop -t 20 app
+          [ "$(docker inspect -f '{{.State.ExitCode}}' app)" = 0 ]
       - name: Publish it to a test registry
         # Runs the publish step of the created workflow, then compares the layers.
         run: |
@@ -93,7 +113,7 @@ jobs:
           [ "$scanned" = "$published" ]
         env:
           IMAGE: localhost:5000/example:test
-          WORKFLOW: platform/examples/online-orders/expected/.github/workflows/idp-build.yaml
+          WORKFLOW: platform/examples/${{ matrix.project }}/expected/.github/workflows/idp-build.yaml
 
   cluster:
     runs-on: ubuntu-latest

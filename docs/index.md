@@ -10,7 +10,8 @@ Welcome. This is the documentation of our internal developer platform, built on
 |---|---|
 | Software catalog (domains, systems, components, APIs, resources, teams) | **Catalog** |
 | Sign in with GitHub | Sign-in page |
-| Create a new Node.js service (repo + CI + docs + catalog entry) | **Create** |
+| Create a Java or Node.js project (code, build, deployment, monitoring, docs) | **Create** -> *New project* |
+| Change a project with a pull request | **Create** -> *Change project* |
 | Documentation next to the code | **Docs** (this page) |
 
 ## Where to start

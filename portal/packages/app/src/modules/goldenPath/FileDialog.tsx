@@ -11,6 +11,8 @@ const LANGUAGES: Record<string, string> = {
   yaml: 'yaml',
   yml: 'yaml',
   java: 'java',
+  js: 'javascript',
+  json: 'json',
   xml: 'xml',
   md: 'markdown',
   properties: 'properties',

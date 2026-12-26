@@ -1,5 +1,8 @@
 # Phase 5 — Software Templates (golden paths)
 
+> **Replaced.** Phase 14 removed this template: use *New project* and choose Node.js, see
+> [Phase 14](phase-14-golden-paths.md#nodejs-microservices-a3). This page stays as a record of the first version.
+
 ## Template: `templates/nodejs-service/`
 | Path | Purpose |
 |---|---|

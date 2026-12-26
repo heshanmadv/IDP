@@ -15,7 +15,7 @@ spec:
           expr: >-
             kube_deployment_status_replicas_available{namespace="<< project.owner >>",deployment="<< s.fullName >>"} == 0
             or absent(kube_deployment_status_replicas_available{namespace="<< project.owner >>",deployment="<< s.fullName >>"})
-          for: 3m # a new Java service may need this long to start
+          for: 3m # a new << values['runtime.title'] >> service may need this long to start
           labels: { severity: critical, team: << project.owner >>, project: << project.name >>, service: << s.name >> }
           annotations:
             summary: << s.fullName >> has no available pod.

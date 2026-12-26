@@ -5,7 +5,7 @@ metadata:
   name: adaptive-project
   title: New project
   description: Choose what you need. The matching golden path creates code, build, deployment, monitoring and docs.
-  tags: [recommended, java]
+  tags: [recommended, java, nodejs]
 spec:
   owner: platform-team
   type: service
@@ -53,8 +53,8 @@ spec:
         language:
           title: Language
           type: string
-          enum: [java]
-          enumNames: [Java with Spring Boot]
+          enum: [java, nodejs]
+          enumNames: [Java with Spring Boot, Node.js with Fastify]
           default: java
         architecture:
           title: Architecture
@@ -66,7 +66,7 @@ spec:
 
     # One page for each golden path. Answers on a hidden page are not used.
     - title: Options
-      when: ${{ parameters.architecture == 'microservices' }}
+      when: ${{ parameters.language == 'java' and parameters.architecture == 'microservices' }}
       required: [registry, discovery, monitoring, services]
       properties:
         registry: &registry
@@ -82,7 +82,7 @@ spec:
           enum: [none, consul]
           enumNames: [None, Consul]
           default: none
-        monitoring:
+        monitoring: &monitoring
           title: Monitoring
           type: string
           description: Basic has metrics. Full adds alerts and a dashboard.
@@ -99,7 +99,7 @@ spec:
             type: object
             required: [name]
             properties:
-              name:
+              name: &serviceName
                 title: Service name
                 type: string
                 pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
@@ -109,6 +109,23 @@ spec:
                 title: Needs a PostgreSQL database
                 type: boolean
                 default: false
+    - title: Options
+      when: ${{ parameters.language == 'nodejs' and parameters.architecture == 'microservices' }}
+      required: [registry, monitoring, services]
+      properties:
+        registry: *registry
+        monitoring: *monitoring
+        services:
+          title: Services
+          type: array
+          description: Each one gets its own code, image and deployment
+          minItems: 1
+          maxItems: 5
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: *serviceName
     - title: Options
       when: ${{ parameters.architecture == 'monolith' }}
       required: [registry, monitoring, port]

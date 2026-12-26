@@ -5,7 +5,7 @@ metadata:
   version: 1.1.0
   description: Prometheus collects the metrics of each service, and an alert fires when a service is down.
 appliesWhen: { monitoring: [basic, full], target: [kubernetes] }
-requires: [target-kubernetes, spring-boot]
+requires: [target-kubernetes]
 provides: [monitoring]
 slots:
   monitoring.resources: list # more files in deploy/k8s/monitoring

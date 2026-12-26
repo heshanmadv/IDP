@@ -51,15 +51,15 @@ spec:
 <% if service.variables | length %>
 << service.variables | yaml(12) >>
 <% endif %>
-          # Java starts slowly on a small CPU limit: allow up to 3 minutes.
+          # << values['runtime.startupNote'] >>
           startupProbe:
-            httpGet: { path: /actuator/health/liveness, port: http }
+            httpGet: { path: << values['runtime.liveness'] >>, port: http }
             periodSeconds: 5
-            failureThreshold: 36
+            failureThreshold: << values['runtime.startupTries'] >>
           livenessProbe:
-            httpGet: { path: /actuator/health/liveness, port: http }
+            httpGet: { path: << values['runtime.liveness'] >>, port: http }
           readinessProbe:
-            httpGet: { path: /actuator/health/readiness, port: http }
+            httpGet: { path: << values['runtime.readiness'] >>, port: http }
 <% if values['kubernetes.drainSeconds'] is defined %>
           # Keeps answering until every caller knows that this copy stops.
           lifecycle: { preStop: { exec: { command: [sleep, '<< values['kubernetes.drainSeconds'] >>'] } } }

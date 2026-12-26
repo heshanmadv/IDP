@@ -17,5 +17,5 @@ spec:
   sampleLimit: 5000
   endpoints:
     - port: http
-      path: /actuator/prometheus
+      path: << values['runtime.metrics'] >>
       interval: 30s

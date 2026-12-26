@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: help-desk-tickets
+  description: "Questions of customers"
+  annotations:
+    github.com/project-slug: Adaptive-idp/help-desk
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-id: help-desk-tickets
+    idp.io/golden-path: nodejs-microservices-kubernetes@1.0.0
+  tags: [nodejs, microservices]
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-orders

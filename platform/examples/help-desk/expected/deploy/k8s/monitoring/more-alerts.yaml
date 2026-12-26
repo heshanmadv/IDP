@@ -1,0 +1,50 @@
+# Generated and protected by the IDP. Put your own alerts in deploy/k8s/extra.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: help-desk-more
+  labels:
+    app.kubernetes.io/part-of: help-desk
+    app.kubernetes.io/managed-by: idp
+spec:
+  groups:
+    - name: team-orders/help-desk/full
+      rules:
+        # ---- tickets
+        - alert: ServiceErrors
+          expr: >-
+            sum(rate(http_server_requests_seconds_count{namespace="team-orders",job="help-desk-tickets",uri!~"/health/.*|/metrics",status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{namespace="team-orders",job="help-desk-tickets",uri!~"/health/.*|/metrics"}[5m])) > 0.05
+            and sum(rate(http_server_requests_seconds_count{namespace="team-orders",job="help-desk-tickets",uri!~"/health/.*|/metrics"}[5m])) > 0.1
+          for: 5m
+          labels: &tickets { severity: warning, team: team-orders, project: help-desk, service: tickets }
+          annotations:
+            summary: More than 5% of the requests to help-desk-tickets fail.
+        - alert: ServiceSlow
+          expr: >-
+            histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{namespace="team-orders",job="help-desk-tickets",uri!~"/health/.*|/metrics"}[5m]))) > 1
+            and sum(rate(http_server_requests_seconds_count{namespace="team-orders",job="help-desk-tickets",uri!~"/health/.*|/metrics"}[5m])) > 0.1
+          for: 10m
+          labels: *tickets
+          annotations:
+            summary: The slowest 5% of the requests to help-desk-tickets take longer than 1 second.
+        - alert: ServiceMemoryHigh
+          expr: >-
+            max(container_memory_working_set_bytes{namespace="team-orders",pod=~"help-desk-tickets-[a-z0-9]+-[a-z0-9]+",container="app"})
+            / max(kube_pod_container_resource_limits{namespace="team-orders",pod=~"help-desk-tickets-[a-z0-9]+-[a-z0-9]+",container="app",resource="memory"}) > 0.95
+          for: 10m
+          labels: *tickets
+          annotations:
+            summary: help-desk-tickets uses more than 95% of its memory limit.
+        - alert: ServiceRestarting
+          expr: sum(increase(kube_pod_container_status_restarts_total{namespace="team-orders",pod=~"help-desk-tickets-[a-z0-9]+-[a-z0-9]+",container="app"}[15m])) > 2
+          labels: *tickets
+          annotations:
+            summary: help-desk-tickets restarted more than twice in 15 minutes.
+        - alert: ServiceMetricsMissing
+          expr: >-
+            absent(up{namespace="team-orders",job="help-desk-tickets"} == 1)
+          for: 10m
+          labels: *tickets
+          annotations:
+            summary: Prometheus cannot read the metrics of help-desk-tickets.

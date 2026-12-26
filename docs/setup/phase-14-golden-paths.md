@@ -1,7 +1,7 @@
 # Phase 14 - Golden paths: create and change projects
 
 ## Result
-One command turns `idp.yaml` and one Score file per service into a complete Java project: code with tests,
+One command turns `idp.yaml` and one Score file per service into a complete Java or Node.js project: code with tests,
 Dockerfile, build with image scan, deployment files and catalog entries. Only a commit that passed the company
 rules is deployed: by Argo CD on Kubernetes, or by a small script on a VM.
 
@@ -283,6 +283,30 @@ options: { registry: ghcr, monitoring: full, database: postgres }
 - A new password file does not change the password inside an existing database.
 - A new cluster has a new key: get the certificate again, delete the password files and run `idp.sh secrets`.
 
+## Node.js microservices (A3)
+The golden path `nodejs-microservices-kubernetes` creates one [Fastify](https://fastify.dev) application per service.
+Choose *Node.js with Fastify* in the form *New project*. Everything around the code is the same as for Java: build with
+image scan, approval gate, Argo CD, dashboard and alerts.
+
+| File of a service | Purpose | Who changes it |
+|---|---|---|
+| `src/app.js` | your routes | your team |
+| `src/index.js`, `test/app.test.js` | the start, and the first tests | your team |
+| `package.json`, `package-lock.json` | libraries with exact versions | your team |
+| `src/idp.js` | health checks, metrics, clean stop | the IDP |
+| `Dockerfile` | tests and builds; the final image has no npm | the IDP |
+
+- **Add a library:** run `npm install <library>` in the folder of the service, and commit both `package` files.
+- **Metrics** have the same names as in Java, so both languages use the same alerts and dashboard.
+- **Memory:** 256 MiB for each service, half of a Java service.
+- **Not offered yet:** a database, Consul, and a monolith on a VM. The page *Golden path* says so. Services in the same
+  namespace call each other by their Kubernetes name, for example `http://help-desk-tickets:8080`.
+
+### How a language fits in
+A language is one module. Its `values` tell the shared modules what they need: the health and metrics addresses, how long a
+start may take, the memory and the text for the README. So `target-kubernetes`, `monitoring` and `backstage` do not know
+any language. For a new one, copy `platform/modules/nodejs/`, add a golden path and an example, and add it to the form.
+
 ## Java monolith on a VM (A2)
 The golden path `java-monolith-vm` creates one Spring Boot application that runs with Docker Compose, without Kubernetes.
 Any Linux machine with Docker can be the VM. Here it is the university server, next to the cluster but not inside it.
@@ -491,6 +515,7 @@ The form *Change project* does the same. By hand, you can also remove a service 
 | Pods are missing, `exceeded quota` in `kubectl get events -n team-orders` | step 5 of the setup |
 | `golden path ... is now version ...` | change the version in `idp.yaml`, then `idp.sh render` |
 | Form: *is not a member of* | the team of the user in `catalog/org/users.yaml` |
+| Node.js build: *npm ci* says that the files *are not in sync* | run `npm install` in the folder of the service, and commit `package-lock.json` too |
 | Form: *Create the GitHub repository* fails | the name already exists in the organization, or `GITHUB_TOKEN` of the portal has expired |
 | `project-...` in Argo CD: *ServiceMonitor is not permitted* | `team-permissions` must be `Synced`; it follows the `IDP` repository |
 | Change project: *already has an open change* | merge or close that pull request first |

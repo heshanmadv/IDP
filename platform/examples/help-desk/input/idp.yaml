@@ -1,0 +1,11 @@
+apiVersion: idp/v1
+kind: Project
+metadata:
+  name: help-desk
+  description: Questions of customers
+  owner: team-orders
+requirements: { language: nodejs, architecture: microservices, target: kubernetes }
+goldenPath: nodejs-microservices-kubernetes@1.0.0
+options: { registry: ghcr, monitoring: full }
+services: [tickets]
+environments: [dev]

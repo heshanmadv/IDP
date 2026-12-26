@@ -1,0 +1,33 @@
+apiVersion: idp/v1
+kind: Module
+metadata:
+  name: nodejs
+  version: 1.0.0
+  description: One Fastify application per service, each with its own package.json.
+values:
+  runtime.title: Node.js
+  runtime.liveness: /health/live
+  runtime.readiness: /health/ready
+  runtime.metrics: /metrics
+  runtime.internalPaths: '/health/.*|/metrics'
+  runtime.startupNote: Allows up to 1 minute for the start.
+  runtime.startupTries: '12'
+  runtime.heap: nodejs_heap_size_used_bytes
+  runtime.heapFilter: ''
+  runtime.memoryRequest: 128Mi
+  runtime.memoryLimit: 256Mi
+  readme.test: npm ci --prefix services/<name> && npm test --prefix services/<name>
+  readme.teamFiles: '`services/*/src` except `idp.js`, `services/*/test`, `services/*/package.json`'
+  readme.sharedFiles: '`services/*/src/idp.js`, `Dockerfile`'
+files:
+  - { template: gitignore, path: .gitignore, mode: once }
+  - { template: dockerignore, path: .dockerignore }
+  - { template: Dockerfile, path: 'services/<< service.name >>/Dockerfile', forEach: service }
+  # Always has the metrics library, so monitoring can be switched on later.
+  - { template: package.json, path: 'services/<< service.name >>/package.json', forEach: service, mode: once }
+  # Made by "npm install --package-lock-only". Make it again after a change in package.json.
+  - { template: package-lock.json, path: 'services/<< service.name >>/package-lock.json', forEach: service, mode: once }
+  - { template: idp.js, path: 'services/<< service.name >>/src/idp.js', forEach: service }
+  - { template: app.js, path: 'services/<< service.name >>/src/app.js', forEach: service, mode: once }
+  - { template: index.js, path: 'services/<< service.name >>/src/index.js', forEach: service, mode: once }
+  - { template: app.test.js, path: 'services/<< service.name >>/test/app.test.js', forEach: service, mode: once }

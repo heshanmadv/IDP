@@ -254,10 +254,6 @@ catalog:
     # Our software templates (Phase 5): repo-root templates/ folder.
     # Registered one by one: Template kind is only allowed from explicit locations.
     - type: file
-      target: ../../../templates/nodejs-service/template.yaml
-      rules:
-        - allow: [Template]
-    - type: file
       target: ../../../templates/adaptive-project/template.yaml
       rules:
         - allow: [Template]

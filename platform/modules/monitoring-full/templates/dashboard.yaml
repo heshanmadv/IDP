@@ -43,7 +43,7 @@ data:
           "gridPos": { "x": 0, "y": 5, "w": 8, "h": 8 },
           "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
           "targets": [
-            { "refId": "A", "legendFormat": "{{job}}", "expr": "sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"/actuator.*\"}[5m]))" }
+            { "refId": "A", "legendFormat": "{{job}}", "expr": "sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"<< values['runtime.internalPaths'] >>\"}[5m]))" }
           ]
         },
         {
@@ -53,7 +53,7 @@ data:
           "gridPos": { "x": 8, "y": 5, "w": 8, "h": 8 },
           "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
           "targets": [
-            { "refId": "A", "legendFormat": "{{job}}", "expr": "(sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"/actuator.*\",status=~\"5..\"}[5m])) or 0 * sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"/actuator.*\"}[5m]))) / sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"/actuator.*\"}[5m]))" }
+            { "refId": "A", "legendFormat": "{{job}}", "expr": "(sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"<< values['runtime.internalPaths'] >>\",status=~\"5..\"}[5m])) or 0 * sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"<< values['runtime.internalPaths'] >>\"}[5m]))) / sum by (job) (rate(http_server_requests_seconds_count{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"<< values['runtime.internalPaths'] >>\"}[5m]))" }
           ]
         },
         {
@@ -63,7 +63,7 @@ data:
           "gridPos": { "x": 16, "y": 5, "w": 8, "h": 8 },
           "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
           "targets": [
-            { "refId": "A", "legendFormat": "{{job}}", "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_requests_seconds_bucket{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"/actuator.*\"}[5m])))" }
+            { "refId": "A", "legendFormat": "{{job}}", "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_requests_seconds_bucket{namespace=\"<< project.owner >>\",job=~\"<< names >>\",uri!~\"<< values['runtime.internalPaths'] >>\"}[5m])))" }
           ]
         },
         {
@@ -89,11 +89,11 @@ data:
         {
           "id": 8,
           "type": "timeseries",
-          "title": "Java heap",
+          "title": "<< values['runtime.title'] >> heap",
           "gridPos": { "x": 16, "y": 13, "w": 8, "h": 8 },
           "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
           "targets": [
-            { "refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (jvm_memory_used_bytes{namespace=\"<< project.owner >>\",job=~\"<< names >>\",area=\"heap\"})" }
+            { "refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (<< values['runtime.heap'] >>{namespace=\"<< project.owner >>\",job=~\"<< names >>\"<< values['runtime.heapFilter'] >>})" }
           ]
         }
       ]

@@ -25,10 +25,6 @@ catalog:
     - type: file
       target: /workspace/catalog-info.yaml
     - type: file
-      target: /workspace/templates/nodejs-service/template.yaml
-      rules:
-        - allow: [Template]
-    - type: file
       target: /workspace/templates/adaptive-project/template.yaml
       rules:
         - allow: [Template]

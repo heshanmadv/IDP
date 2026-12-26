@@ -65,10 +65,6 @@ catalog:
     - type: url
       target: https://github.com/heshanmadv/IDP/blob/main/catalog-info.yaml
     - type: url
-      target: https://github.com/heshanmadv/IDP/blob/main/templates/nodejs-service/template.yaml
-      rules:
-        - allow: [Template]
-    - type: url
       target: https://github.com/heshanmadv/IDP/blob/main/templates/adaptive-project/template.yaml
       rules:
         - allow: [Template]

@@ -11,7 +11,7 @@ spec:
     - name: << project.owner >>/<< project.name >>/full
       rules:
 <% for s in services %>
-<% set requests = 'namespace="' + project.owner + '",job="' + s.fullName + '",uri!~"/actuator.*"' %>
+<% set requests = 'namespace="' + project.owner + '",job="' + s.fullName + '",uri!~"' + values['runtime.internalPaths'] + '"' %>
 <% set pod = 'namespace="' + project.owner + '",pod=~"' + s.fullName + '-[a-z0-9]+-[a-z0-9]+",container="app"' %>
         # ---- << s.name >>
         - alert: ServiceErrors

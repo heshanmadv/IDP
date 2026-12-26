@@ -208,7 +208,10 @@ function applyChoices(
       throw new IdpError([`there is already a service "${service.name}"`]);
     }
     names.push(service.name);
-    files.set(`score/${service.name}.yaml`, stringify(workload(service)));
+    files.set(
+      `score/${service.name}.yaml`,
+      stringify(workload(service, current.values)),
+    );
     summary.push(
       `new service ${service.name}${
         service.database ? ' with a database' : ''

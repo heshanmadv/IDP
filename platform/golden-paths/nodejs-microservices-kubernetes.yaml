@@ -1,0 +1,14 @@
+apiVersion: idp/v1
+kind: GoldenPath
+metadata:
+  name: nodejs-microservices-kubernetes
+  version: 1.0.0
+  title: Node.js microservices on Kubernetes
+  description: Several Fastify services in one repository, each with its own image, deployed by Argo CD.
+fits: { language: nodejs, architecture: microservices, target: kubernetes }
+modules: [nodejs, target-kubernetes, github-actions, backstage]
+# No Consul and no database yet: both modules contain Java libraries.
+options:
+  # jfrog is offered only when platform/standards/company.yaml has the company's JFrog.
+  registry: { default: ghcr, allowed: [ghcr, jfrog] }
+  monitoring: { default: basic, allowed: [none, basic, full] }

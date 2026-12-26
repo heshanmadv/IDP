@@ -1,4 +1,5 @@
 import fs from 'fs';
+import nunjucks from 'nunjucks';
 import path from 'path';
 import { parse } from 'yaml';
 import {
@@ -36,6 +37,14 @@ const invoices: NewProject = {
   services: [{ name: 'app', port: 18101 }],
 };
 
+const helpDesk: NewProject = {
+  name: 'help-desk',
+  owner: 'team-orders',
+  requirements: { language: 'nodejs', architecture: 'microservices' },
+  options: {},
+  services: [{ name: 'tickets' }],
+};
+
 describe('createProject', () => {
   it('creates a complete project on Kubernetes', () => {
     const files = createProject(shop, platform);
@@ -68,6 +77,22 @@ describe('createProject', () => {
     expect(resolved.services[0].port).toBe(18101);
   });
 
+  it('creates a Node.js project, which needs less memory', () => {
+    const files = createProject(helpDesk, platform);
+    expect(checkProject(files, platform)).toEqual([]);
+    const resolved = resolveProject(files, platform);
+    expect(resolved.goldenPath.name).toBe('nodejs-microservices-kubernetes');
+    expect(resolved.services[0].resources.limits.memory).toBe('256Mi');
+    expect(files.get('catalog-info.yaml')).toContain('tags: [nodejs,');
+  });
+
+  it('says what Node.js does not have yet', () => {
+    const services = [{ name: 'tickets', database: true }];
+    expect(() => createProject({ ...helpDesk, services }, platform)).toThrow(
+      'it has no option "database"',
+    );
+  });
+
   it.each([
     [{ requirements: { ...shop.requirements, target: 'vm' } }, 'fits'],
     [{ options: { registry: 'nexus' } }, 'you asked for nexus'],
@@ -86,6 +111,7 @@ describe('createProject', () => {
 describe('previewProject', () => {
   it.each([
     ['Kubernetes', shop],
+    ['Kubernetes with Node.js', helpDesk],
     ['a VM', invoices],
   ])('shows exactly the files that are created on %s', (_, project) => {
     const { recommended, offers } = previewProject(project, platform);
@@ -129,14 +155,14 @@ describe('previewProject', () => {
     );
     expect(offers).toEqual([]);
     expect(notSuitable[0].reasons.join()).toContain('you asked for nexus');
-    expect(previewProject(shop, platform).notSuitable).toEqual([
+    expect(previewProject(shop, platform).notSuitable).toContainEqual(
       expect.objectContaining({
         title: 'Java monolith on a VM',
         reasons: expect.arrayContaining([
           'architecture is monolith, you asked for microservices',
         ]),
       }),
-    ]);
+    );
   });
 
   it('names only the real problem', () => {
@@ -176,11 +202,11 @@ describe('the form in the portal', () => {
   );
   const pages: any[] = template.spec.parameters;
   const needs = pages.find(page => page.properties.architecture).properties;
-  /** The page with the options of one architecture. */
-  const optionsOf = (architecture: string) =>
+  /** The pages with options that a developer sees after these needs. */
+  const optionsOf = (parameters: GoldenPath['fits']) =>
     pages.filter(
-      page =>
-        page.when === `\${{ parameters.architecture == '${architecture}' }}`,
+      ({ when }) =>
+        when && nunjucks.renderString(when.slice(1), { parameters }) === 'true',
     );
 
   it('has a page for each golden path', () => {
@@ -188,17 +214,17 @@ describe('the form in the portal', () => {
     expect(needs.language.enum).toEqual([
       ...new Set(fits.map(f => f.language)),
     ]);
-    expect(needs.architecture.enum.sort()).toEqual(
-      fits.map(f => f.architecture).sort(),
+    expect(new Set(needs.architecture.enum)).toEqual(
+      new Set(fits.map(f => f.architecture)),
     );
-    for (const { architecture } of fits) {
-      expect(optionsOf(architecture)).toHaveLength(1);
+    for (const wanted of fits) {
+      expect(optionsOf(wanted)).toHaveLength(1);
     }
   });
 
   it('offers exactly the options of each golden path', () => {
     for (const { metadata, fits, options } of platform.goldenPaths.values()) {
-      const [{ properties }] = optionsOf(fits.architecture);
+      const [{ properties }] = optionsOf(fits);
       const offered = Object.fromEntries(
         Object.keys(options)
           // A database is chosen for each service.

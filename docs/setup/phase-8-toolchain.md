@@ -15,7 +15,7 @@ metadata:
   annotations:
     github.com/project-slug: Adaptive-idp/hello-service
 ```
-Services made from the Node.js template get it automatically. The platform repo entities use `heshanmadv/IDP`.
+Services made with *New project* get it automatically. The platform repo entities use `heshanmadv/IDP`.
 
 ### Authentication
 The plugin calls the GitHub API **as the signed-in user** (OAuth token, scope `repo`):

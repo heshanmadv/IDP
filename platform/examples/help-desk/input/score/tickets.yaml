@@ -1,0 +1,11 @@
+apiVersion: score.dev/v1b1
+metadata: { name: tickets }
+service:
+  ports:
+    http: { port: 8080, targetPort: 8080 }
+containers:
+  app:
+    image: .
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 256Mi }

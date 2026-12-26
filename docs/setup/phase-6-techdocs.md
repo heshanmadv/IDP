@@ -22,7 +22,7 @@ Configuration already in `portal/app-config.yaml`: `builder: local`, `generator.
 | `catalog-info.yaml` (repo root) | Component `idp-docs` (type `documentation`, owner `platform-team`, system `idp`) with `backstage.io/techdocs-ref: dir:.` |
 | `portal/app-config.yaml` | Registers the root `catalog-info.yaml` as a catalog location |
 
-Services created by the Node.js template already contain `mkdocs.yml`, `docs/index.md` and the annotation, so **their** docs work too (read from GitHub with `GITHUB_TOKEN`).
+Projects made with *New project* already contain `mkdocs.yml`, `docs/index.md` and the annotation, so **their** docs work too (read from GitHub with `GITHUB_TOKEN`).
 
 ## Notes
 - `dir:.` means "mkdocs.yml is in the same folder as the `catalog-info.yaml` that holds the annotation".
